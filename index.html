@@ -208,15 +208,22 @@ const RUMORS=[
  "Captain Brannock is honest. Stubborn, but honest. Don't greet him in motley.",
  'Bandits work the back alley. Mind your purse.',
  'The menagerie bear has slipped its chain twice this week.',
- 'The hen at the hexing pen always eyes the sigil she means to sit on. Watch her head.'
+ 'The hen at the hexing pen always eyes the sigil she means to sit on. Watch her head.',
+ 'Lady Rosamund lost a silver ring near the Guard Post. Her husband the Chancellor\'s cousin is fuming.',
+ 'Goodwife Hilde\'s prize goose got loose. It bolts from anyone stomping about. Creep up on it.',
+ 'Brother Anselm dropped his beads in the back alley. A blessing from him cools a guard\'s temper, they say.',
+ 'The armorer\'s grumpier than usual. Lost his good whetstone, I hear.',
+ 'Little Joey cried all morning over a candied apple. The urchins would do anything for that boy.',
+ 'The bandits fear a fool with a full belly. Hilde\'s pies are legendary.',
+ 'Barkers get bored of the same face. Play a stall too often and the prizes thin out.'
 ];
 const PSPD=65,START=[410,1165];
 const CAMB=[[36,123.5,46,128.5],[66,49.6,78,53.6],[69,7,75,13],[62,3.6,74,4.4],[37.5,1.1,42.5,4.1],[30,51.3,36,51.7],[68,85,76,88]];
 
-let G,F,P,GU,thief,scene=null,paused=false,TR={},mini=null;
+let G,F,P,GU,thief,scene=null,paused=false,TR={},mini=null,Q={},PLAYS={},bark=null,barkCD=2;
 function newGame(){
- G={day:1,t:480,cr:3,heat:0,out:0,owned:[0],renown:5,sk:{aim:0,lance:0,blade:0,charm:0},rum:[],clues:[],evT:rnd(55,80),hidden:false,listsMsg:false,bxp:0,favor:0,sneakLock:false,moveMode:'walk'};
- F={};TR={};placeMaud();
+ G={day:1,t:480,cr:3,heat:0,out:0,owned:[0],renown:5,sk:{aim:0,lance:0,blade:0,charm:0},rum:[],clues:[],evT:rnd(55,80),hidden:false,listsMsg:false,bxp:0,favor:0,sneakLock:false,moveMode:'walk',kidFree:false,pie:0};
+ F={};TR={};PLAYS={};bark=null;Q=mkQuests();placeMaud();{const gs=NPCS.find(n=>n.id==='it_goose');gs.x=200;gs.y=800;gs.a=0;}
  P={x:START[0],y:START[1],h:-Math.PI/2,walk:0,mv:0,z:0,vz:0,act:null};
  GU=GPATHS.map((p,i)=>({path:p,i:1,x:p[0][0],y:p[0][1],a:0,st:'patrol',sus:0,lost:0,id:i,walk:Math.random()*6,hold:0,kid:false,talker:null}));
  GU.forEach(g=>g.rays=coneRays(g));
@@ -228,7 +235,7 @@ function newGame(){
  dialog('The Opening Ceremony',[
   'The crowd roared. Your clubs flew high, and one of them, too heavy and strangely balanced, struck the king.',
   'Now the guards want the jester. The only road back is the festival tournament: win, and be knighted a lord of the land.',
-  '<span class="mut">One-hand thumb-stick: small pull = Sneak, mid pull = Walk, wide pull = Sprint, loop your thumb to toggle Sneak Lock. Push into anything waist-high to climb onto it, or sprint into it to vault over. Guards wear dark steel with red-and-gold trim; their sight cones stop at walls. Pay an urchin a crown to pester one.</span>'
+  '<span class="mut">One-hand thumb-stick: small pull = Sneak, mid pull = Walk, wide pull = Sprint, loop your thumb to toggle Sneak Lock. Keyboard: WASD, Shift sprint, Alt sneak, F/Space interact, Q/E peek. Push into anything waist-high to climb onto it, or sprint into it to vault over. Guards wear dark steel with red-and-gold trim; their sight cones stop at walls. Pay an urchin a crown to pester one. Townsfolk have lost things; the journal tracks errands.</span>'
  ],[{l:'Run',pri:1,f:()=>toast('A gossip in the Midway might know where to find entry papers.')}]);
 }
 
@@ -290,6 +297,10 @@ const LOOK={
  gos:{body:'#9c8868',arms:'#9c8868',legs:['#4d3f32','#4d3f32'],skin:'#d9b896',hat:'kerchief',hatc:'#a83029'},
  kid1:{body:'#8a5a32',arms:'#a8784a',legs:['#4d3f32','#4d3f32'],skin:'#e0b896',hat:'cap',hatc:'#3b5fa8',hair:'#8a5a2a'},
  kid2:{body:'#6b8a3a',arms:'#6b8a3a',legs:['#3a3028','#3a3028'],skin:'#b88a66',hat:'none',hair:'#2a1d14',cheeks:1},
+ ros:{body:'#7a2f4a',arms:'#7a2f4a',legs:['#000','#000'],skin:'#e8c9ad',hat:'hennin',hatc:'#c9a24a',gown:'#8a3656'},
+ joey:{body:'#b5562e',arms:'#b5562e',legs:['#4d3f32','#4d3f32'],skin:'#e8c4a0',hat:'none',hair:'#c27a3a',cheeks:1},
+ ans:{body:'#5a4630',arms:'#5a4630',legs:['#3a2e22','#3a2e22'],skin:'#d6a284',hat:'hood',hatc:'#5a4630',cloak:'#5a4630'},
+ hilde:{body:'#8a6a48',arms:'#c9bfa9',legs:['#000','#000'],skin:'#d9b896',hat:'kerchief',hatc:'#3b6e4c',gown:'#6b5232',cheeks:1},
  drunk:{body:'#664c32',arms:'#664c32',legs:['#3b2e22','#3b2e22'],skin:'#db9a84',hat:'cap',hatc:'#4d3b2e'}
 };
 const NPCS=[
@@ -297,7 +308,7 @@ const NPCS=[
  {id:'hex',x:530,y:395,n:'Hex the Chicken',c:'#c9973b',g:'H',l:'Hex the Chicken',a:playHex},
  {id:'show',x:330,y:548,n:'Street stage',c:'#c4623b',g:'J',l:'Perform a show',a:()=>playJuggle('street')},
  {id:'darts',x:690,y:565,n:'Darts',c:'#c9973b',g:'D',l:'Throw darts',a:()=>playDarts(false)},
- {id:'arm',x:100,y:615,n:'The Armorer',c:'#8b94a3',g:'A',l:'Shop',a:shop,look:'arm',f:Math.PI/2},
+ {id:'arm',x:100,y:615,n:'The Armorer',c:'#8b94a3',g:'A',l:'Shop',a:stoneTalk,look:'arm',f:Math.PI/2},
  {id:'maud',x:215,y:455,n:'Old Maud',c:'#b07eb8',g:'M',l:'Talk to Maud',a:maud,look:'maud',f:0},
  {id:'pip',x:230,y:1045,n:'Squire Pip',c:'#6e9cc4',g:'P',l:'Talk to Pip',a:pip,look:'pip',f:Math.PI},
  {id:'quin',x:110,y:990,n:'Quintain',c:'#785c35',g:'Q',l:'Quintain (needs Pip)',a:pip},
@@ -313,6 +324,15 @@ const NPCS=[
  {id:'kid1',x:470,y:470,hx:470,hy:470,n:'Urchin',c:'#d9a86a',g:'u',l:'Pay 1 crown: distract a guard',a:()=>hireKid('kid1'),look:'kid1',kid:1,f:Math.PI/2},
  {id:'kid2',x:560,y:880,hx:560,hy:880,n:'Urchin',c:'#d9a86a',g:'u',l:'Pay 1 crown: distract a guard',a:()=>hireKid('kid2'),look:'kid2',kid:1,f:Math.PI},
  {id:'kid3',x:150,y:900,hx:150,hy:900,n:'Urchin',c:'#d9a86a',g:'u',l:'Pay 1 crown: distract a guard',a:()=>hireKid('kid3'),look:'kid1',kid:1,f:-Math.PI/2},
+ {id:'ros',x:300,y:300,n:'Lady Rosamund',c:'#c77a9a',g:'L',l:'Talk to Rosamund',a:()=>questTalk('ring'),look:'ros',f:Math.PI/2},
+ {id:'joey',x:385,y:470,n:'Joey',c:'#e0a070',g:'j',l:'Talk to Joey',a:()=>questTalk('apple'),look:'joey',kidSize:1,f:Math.PI/2},
+ {id:'ans',x:300,y:1080,n:'Brother Anselm',c:'#a88a60',g:'A',l:'Talk to Anselm',a:()=>questTalk('beads'),look:'ans',f:-Math.PI/2},
+ {id:'hilde',x:60,y:860,n:'Goodwife Hilde',c:'#8fb070',g:'H',l:'Talk to Hilde',a:()=>questTalk('goose'),look:'hilde',f:0},
+ {id:'it_ring',x:588,y:318,n:'A glint in the grass',c:'#ffd36b',g:'*',l:'Pick up the glint',a:()=>pickUp('ring'),item:'ring',w:()=>!Q.ring.got},
+ {id:'it_apple',x:255,y:1005,n:'Sticky something',c:'#ffd36b',g:'*',l:'Pick it up',a:()=>pickUp('apple'),item:'apple',w:()=>!Q.apple.got},
+ {id:'it_beads',x:735,y:1255,n:'A string of beads',c:'#ffd36b',g:'*',l:'Pick up the beads',a:()=>pickUp('beads'),item:'beads',w:()=>!Q.beads.got},
+ {id:'it_goose',x:200,y:800,n:'Runaway goose',c:'#f4efe4',g:'g',l:'Grab the goose',a:()=>pickUp('goose'),item:'goose',w:()=>!Q.goose.got},
+ {id:'it_stone',x:125,y:1150,n:'A grey stone',c:'#ffd36b',g:'*',l:'Pick up the stone',a:()=>pickUp('stone'),item:'stone',w:()=>!Q.stone.got},
  {id:'gate',x:400,y:222,n:'Lists gate',c:'#e2a838',g:'!',l:'Enter the Lists',a:enterLists,w:()=>G.day===3}
 ];
 const avail=n=>!n.w||n.w();
@@ -356,10 +376,11 @@ function memberUpdate(p,dt){
 function hireKid(id){
  const k=NPCS.find(n=>n.id===id);
  if(k.st&&k.st!=='idle')return toast('That urchin is already busy.');
- if(G.cr<1)return dialog('Urchin',['"No crown, no chaos, mister."']);
+ const cost=Q.apple&&Q.apple.eaten?2:1,free=G.kidFree&&Math.random()<.65;
+ if(!free&&G.cr<cost)return dialog('Urchin',[cost>1?'"Two crowns for apple-thieves. No crowns, no chaos."':'"No crown, no chaos, mister."']);
  let best=null,bd=420;for(const g of GU){if(g.st==='chase')continue;const d=dist(g.x,g.y,k.x,k.y);if(d<bd){bd=d;best=g;}}
  if(!best)return toast('"No guards about to pester, mister."');
- dialog('Urchin',['You flip the urchin a crown. "Watch this!" They scamper off toward the nearest guard to tug sleeves, beg and be a nuisance.','<span class="mut">A distracted guard turns to face the kid, and his sight shrinks to a short pale cone for about 10 seconds.</span>'],[{l:'Go!',pri:1,f:()=>{G.cr--;k.st='go';k.gi=best.id;}}]);
+ dialog('Urchin',[free?'"You\'re Joey\'s friend! This one\'s on the house." They scamper off toward the nearest guard.':`You flip the urchin ${cost>1?'two crowns':'a crown'}. "Watch this!" They scamper off toward the nearest guard to tug sleeves, beg and be a nuisance.`,'<span class="mut">A distracted guard turns to face the kid, and his sight shrinks to a short pale cone for about 10 seconds.</span>'],[{l:'Go!',pri:1,f:()=>{if(!free)G.cr-=cost;k.st='go';k.gi=best.id;}},{l:'Never mind'}]);
 }
 function moveTo(o,tx,ty,sp,dt){
  const d=dist(o.x,o.y,tx,ty);if(d<2){o.mv=0;return true;}
@@ -407,15 +428,19 @@ function body(){
 }
 function shop(){
  spend(5);
- const ch=[1,2,3].map(i=>({l:G.owned.includes(i)?`${OUTFITS[i].n}: owned`:`Buy ${OUTFITS[i].n}: ${PRICES[i]} crowns`,dis:G.owned.includes(i)||G.cr<PRICES[i],f:()=>{G.cr-=PRICES[i];G.owned.push(i);G.out=i;toast(`Bought and wearing: ${OUTFITS[i].n}`);}}));
+ const ch=[1,2,3].map(i=>({l:G.owned.includes(i)?`${OUTFITS[i].n}: owned`:`Buy ${OUTFITS[i].n}: ${price(i)} crowns`,dis:G.owned.includes(i)||G.cr<price(i),f:()=>{G.cr-=price(i);G.owned.push(i);G.out=i;toast(`Bought and wearing: ${OUTFITS[i].n}`);}}));
+ if(Q.ring.got&&!Q.ring.done)ch.push({l:'Sell a silver ring (30 crowns, risky)',f:fenceRing});
+ if(Q.beads.got&&!Q.beads.done)ch.push({l:'Sell prayer beads (12 crowns)',f:()=>{Q.beads.done=true;Q.beads.sold=true;G.cr+=12;G.renown=Math.max(0,G.renown-3);dialog('The Armorer',['"Holy relics? Heh. Twelve." Somewhere a monk weeps.','<span class="mut">+12 crowns · Renown −3</span>']);}});
+ if(!Q.stone.known)ch.push({l:'"You seem out of sorts…"',f:stoneTalk});
+ ch.push({l:'Ask about the tourney',f:()=>dialog('The Armorer',[pick(['"Sir Gareth wins every year. Drops his guard after a parry, though. Nobody punishes it."','"Hamo\'s slow. Ulric\'s fast. Gareth\'s both, and mean."','"Entrants need papers and plate. I sell one of those."'])],[{l:'Back',pri:1,f:shop}])});
  ch.push({l:'Leave'});
- dialog('The Armorer',[G.out===0?'"A jester? Coin\'s coin. Just don\'t juggle near my wares."':'"What\'ll it be?"','<span class="mut">Cloak: guards notice you about half as fast. Coat: opens the Noble Pavilion. Armor: guards ignore you; required for the Lists.</span>'],ch);
+ dialog('The Armorer',[G.out===0?'"A jester? Coin\'s coin. Just don\'t juggle near my wares."':'"What\'ll it be?"','<span class="mut">Cloak: guards notice you about half as fast. Coat: opens the Noble Pavilion. Armor: guards ignore you; required for the Lists.</span>',G.cr>=price(3)||G.owned.includes(3)?'':`<span class="mut">Armor fund: ${G.cr}/${price(3)}</span>`],ch);
 }
 function placeMaud(){const m=NPCS.find(n=>n.id==='maud');if(F.maud&&!F.maud2){m.x=650;m.y=568;m.f=0;}else{m.x=215;m.y=455;m.f=0;}}
 function maud(){
  if(!F.maud)return dialog('Old Maud',['"Nice wrists, fool. I\'ll wager you can\'t land four rings of five. Beat that and I\'ll teach you to breathe."'],[{l:'Take the dare (Ring Toss)',pri:1,f:()=>playRing(true)},{l:'Not now'}]);
  if(!F.maud2)return dialog('Old Maud',['"Hold your breath like a secret, and let it go like a lie. Second lesson\'s at the dart board. Score 24 with me watching."'],[{l:'Darts lesson',pri:1,f:()=>playDarts(true)},{l:'Later'}]);
- dialog('Old Maud',['"Nothing left to teach you, lad. Go put an arrow in the king\'s champion. Figuratively."']);
+ dialog('Old Maud',['"Nothing left to teach you, lad. Go put an arrow in the king\'s champion. Figuratively."'],[{l:'Tell me about the old king',f:()=>dialog('Old Maud',['"Good man, bad judge of people. Kept the Chancellor close because he was clever. Clever men are the ones to watch."'])},{l:'Any archery tips?',f:()=>dialog('Old Maud',['"Full draw steadies the sight. Hold too long and your arm sings. Aim into the wind, never with it."'])},{l:'Farewell',pri:1}]);
 }
 function pip(){
  if(G.out===0)return dialog('Squire Pip',['Pip eyes your motley and edges away. "The yard master would have my hide for talking to a fool." <span class="mut">(Wear at least a cloak.)</span>']);
@@ -430,7 +455,7 @@ function wren(){
  if(F.wrenQ==='active')return dialog('Wren',['"Well? Go wave at him."']);
  if(F.wrenQ==='done'&&!F.wrenPaid){F.wrenPaid=true;F.debt=true;addClue('club');return dialog('Wren',['"Lovely work. You\'re owed. If the guards ever drag you off, I\'ll pick the lock. Once.','And a gift: your clubs were weighted with lead. Sold to the Chancellor\'s steward by a smith I know."','<span class="mut">One jailbreak · Clue found</span>']);}
  if(!F.rig)return dialog('Wren',['"Want a tourney bout… softened? Our people know a squire or two. Nobody need ever know."'],[{l:'Rig the final bout',f:()=>{F.rig=true;toast('The final bout will be easier. And crooked.');}},{l:"I'll win it straight",pri:1}]);
- dialog('Wren',['"It\'s arranged. Don\'t make me regret it."']);
+ dialog('Wren',[pick(['"It\'s arranged. Don\'t make me regret it."','"The steward bought lead from a smith on Tanner\'s Row. Paid in the Chancellor\'s silver."','"Bandits in the alley answer to nobody. Not even us."'])]);
 }
 function duchess(){
  if(F.duchDone)return dialog('Duchess Isolde',['"My little spy. When the time comes, I will speak for you."']);
@@ -441,10 +466,116 @@ function duchess(){
 }
 function brannock(){
  if(G.out===0){G.heat=Math.min(100,G.heat+60);GU.forEach(g=>{if(dist(g.x,g.y,P.x,P.y)<300){g.st='chase';g.lost=0;}});return toast('"THE FOOL! Seize him!" Run!');}
- if(G.out===1)return dialog('Capt. Brannock',['"Hood down or move along."']);
+ if(G.out===1)return dialog('Capt. Brannock',[pick(['"Hood down or move along."','"I\'ve seen that walk before. Move along before I place it."'])]);
  const n=G.clues.length;
  if(n>=3)return dialog('Capt. Brannock',['"You claim the king\'s injury was no accident?"'],[{l:'Present the evidence',pri:1,f:()=>ending('plot')},{l:'Not yet'}]);
- dialog('Capt. Brannock',[`"Accusations need proof, sir." <span class="mut">(Clues ${n}/3)</span>`]);
+ dialog('Capt. Brannock',[`"Accusations need proof, sir." <span class="mut">(Clues ${n}/3)</span>`],[{l:'Ask about the investigation',f:()=>dialog('Capt. Brannock',[n===0?'"The jester\'s clubs struck the king. The jester fled. Seems simple, doesn\'t it?" He doesn\'t look convinced.':n===1?'"A dead entrant AND a hurt king in one festival. I don\'t like coincidences."':'"Bring me one more thing I can put before the council. Something solid."'])},{l:'Ask about the guards',f:()=>dialog('Capt. Brannock',['"Six patrols. They walk set routes and they\'re bored. A bored man talks to anyone who\'ll talk back."'])},{l:'Good day',pri:1}]);
+}
+
+
+/* ================= micro quests: lost & found ================= */
+const QDEF={
+ ring:{name:"Rosamund's ring",item:'Silver ring',giver:'Lady Rosamund'},
+ apple:{name:"Joey's candied apple",item:'Candied apple',giver:'Joey'},
+ beads:{name:"Anselm's prayer beads",item:'Prayer beads',giver:'Brother Anselm'},
+ goose:{name:"Hilde's goose",item:'Goose',giver:'Goodwife Hilde'},
+ stone:{name:"The armorer's whetstone",item:'Whetstone',giver:'The Armorer'}
+};
+function mkQuests(){const o={};for(const k in QDEF)o[k]={known:false,got:false,done:false,kept:false,sold:false};return o;}
+const absT=()=>G.day*1440+G.t;
+function pickUp(id){
+ const q=Q[id];q.got=true;spend(2);
+ const L={ring:['A silver ring','Heavy, with a rose engraved inside the band. Worth thirty crowns to the right buyer, and trouble to the wrong one.'],
+  apple:['A candied apple','Only slightly trodden on. Some child is surely heartbroken.'],
+  beads:['Prayer beads','Worn smooth by a lifetime of worried thumbs. A wooden cross dangles from the end.'],
+  goose:['Got the goose!','It honks indignantly and tries to bite your bells. It is very, very heavy.'],
+  stone:['A whetstone','Fine-grained, oiled, and stamped with a maker\'s mark. Not something you just drop.']}[id];
+ dialog(L[0],[L[1],q.known?`<span class="mut">Return it to ${QDEF[id].giver}.</span>`:'<span class="mut">Someone must be missing this. Gossips might know who.</span>']);
+}
+function questTalk(id){
+ const q=Q[id],give=()=>{q.done=true;q.got=true;};
+ if(id==='ring'){
+  if(q.done)return dialog('Lady Rosamund',[pick(['"My ring and my reputation, both intact. Thanks to a fool."','"Should you need a word at court, darling, I have a great many words."','"My husband still sulks. He wanted to blame the guards."'])]);
+  if(q.sold)return dialog('Lady Rosamund',['She studies you a moment too long. "Have we met? You have a… pawnbroker\'s face."']);
+  if(G.out===0&&!q.known)return dialog('Lady Rosamund',['"Ugh. A jester. Shoo, I am in mourning for my jewellery."','<span class="mut">(She might talk to someone less conspicuous.)</span>']);
+  if(!q.known){q.known=true;return dialog('Lady Rosamund',['"My ring! Silver, a rose inside the band. I was walking past that ghastly Guard Post when it simply slipped off."','"My husband is the Chancellor\'s cousin and he will make a scene. Find it and I shall be <i>most</i> grateful."'],[{l:'I\'ll look',pri:1},{l:'Why near the Guard Post?',f:()=>dialog('Lady Rosamund',['"I was… delivering a letter for my husband. To the steward. Why does everyone ask that?"','<span class="mut">Interesting.</span>'])}]);}
+  if(!q.got)return dialog('Lady Rosamund',['"Well? It was near the Guard Post. Mind the soldiers, they have no manners."']);
+  return dialog('Lady Rosamund',['Her eyes lock on the ring in your hand. "You found it!"','<span class="mut">The armorer would pay 30 crowns for it… but rings get recognised.</span>'],[
+   {l:'Return it (+Renown, small reward)',pri:1,f:()=>{give();G.cr+=6;G.renown+=8;if(G.heat>0)G.heat=Math.max(0,G.heat-10);dialog('Lady Rosamund',['"Six crowns, and my undying gossip in your favour." She lowers her voice. "My husband\'s letters to the steward stopped the day the king was hurt. Make of that what you will."','<span class="mut">+6 crowns · Renown +8 · Heat −10</span>']);}},
+   {l:'"Sorry, still looking" (keep it)',f:()=>{q.kept=true;toast('You pocket the ring. The armorer buys jewellery…');}}]);
+ }
+ if(id==='apple'){
+  if(q.done)return dialog('Joey',[pick(['"The others say they\'ll pester guards for you for free! Mostly."','"You\'re my favourite fool. Don\'t tell the other fools."','"I\'m saving the stick. For luck."'])]);
+  if(q.eaten)return dialog('Joey',['Joey sniffs your breath and bursts into tears. Nearby urchins glare at you.']);
+  if(!q.known){q.known=true;return dialog('Joey',['"I had a candied apple and a big boy pushed me in the training yard and it went flying and now it\'s GONE."','He wipes his nose on his sleeve. "If you find it I\'ll tell the gang you\'re all right. They do favours for people who are all right."'],[{l:'I\'ll find it, Joey',pri:1},{l:'Who\'s "the gang"?',f:()=>dialog('Joey',['"The urchins! They bother guards for a crown. For friends they do it for nothing. Sometimes."'])}]);}
+  if(!q.got)return dialog('Joey',['"It was in the training yard. Near the logs. Probably."']);
+  return dialog('Joey',['"MY APPLE!" He bounces on his heels.'],[
+   {l:'Give it back',pri:1,f:()=>{give();G.kidFree=true;G.renown+=3;dialog('Joey',['"I\'m telling EVERYONE you\'re all right!"','<span class="mut">Urchins will now often pester guards for free · Renown +3</span>']);}},
+   {l:'Eat it in front of him',f:()=>{q.eaten=true;q.done=true;G.renown=Math.max(0,G.renown-4);G.heat=Math.max(0,G.heat-5);dialog('Joey',['It is a very good apple. Joey wails. Word spreads among the urchins.','<span class="mut">Renown −4 · Urchins now charge you double</span>']);}}]);
+ }
+ if(id==='beads'){
+  if(q.done)return dialog('Brother Anselm',[pick(['"Peace be with you, child. And a little less heat."','"I told the sergeant you were at vespers. God forgive me."','"The Chancellor\'s steward confessed nothing to me. Which is itself a kind of confession."'])]);
+  if(!q.known){q.known=true;return dialog('Brother Anselm',['"Bless you, whoever you are under all that. I have lost my beads somewhere in the back alley. I was ministering to the dead lad behind the tents."','"Bring them back and I will have a word with the guards on your behalf. They listen to me. Mostly out of guilt."'],[{l:'I\'ll find them',pri:1},{l:'You saw the body?',f:()=>dialog('Brother Anselm',['"I saw a wound no ale could make. I told the guards. They told me to pray about it."'])}]);}
+  if(!q.got)return dialog('Brother Anselm',['"Deep in the alley, among the junk. Mind the bandits."']);
+  return dialog('Brother Anselm',['"My beads!"'],[{l:'Return them',pri:1,f:()=>{give();G.heat=Math.max(0,G.heat-40);G.renown+=4;GU.forEach(g=>{if(g.st==='chase'){g.st='return';g.sus=0;}});dialog('Brother Anselm',['He presses your hands. "Go in peace. I\'ll see the guards look elsewhere for a while."','<span class="mut">Heat −40 · Renown +4</span>']);}}]);
+ }
+ if(id==='goose'){
+  if(q.done)return dialog('Goodwife Hilde',[pick(['"Biddy hasn\'t forgiven you. That means she likes you."','"Fancy another pie? Come back after you\'ve earned it."','"You\'ve a light step for a fool. Most folk stomp."'])+(G.pie?'':' She slips you another pie.'),],[{l:'Thanks',pri:1,f:()=>{if(!G.pie&&G.day>(q.pieDay||0)){G.pie=1;q.pieDay=G.day;toast('Got a hearty pie (+1 health in your next fight).');}}}]);
+  if(!q.known){q.known=true;return dialog('Goodwife Hilde',['"My Biddy! Prize goose, best in three counties, and she\'s off waddling through the market like a duchess."','"She bolts from anyone who stomps. Creep up on her, slow and quiet, or you\'ll chase her till Michaelmas."'],[{l:'I\'ll catch her',pri:1}]);}
+  if(!q.got)return dialog('Goodwife Hilde',['"Sneak, dearie! Small steps!"']);
+  return dialog('Goodwife Hilde',['"BIDDY!" The goose honks. Hilde honks back.'],[{l:'Hand her over',pri:1,f:()=>{give();G.cr+=8;G.pie=1;q.pieDay=G.day;dialog('Goodwife Hilde',['"Eight crowns, and a pie. Eat it before a fight; it\'ll put iron in you."','<span class="mut">+8 crowns · Hearty pie: +1 health in your next duel (once a day from Hilde)</span>']);}}]);
+ }
+}
+function stoneTalk(){
+ const q=Q.stone;
+ if(!q.known){q.known=true;return dialog('The Armorer',['"Mood? I\'ve lost my good whetstone. Fell out of my apron in the training yard. Can\'t put an edge on anything with this river rock."','"Bring it back and I\'ll knock fifteen off that tourney harness. Don\'t tell anyone."'],[{l:'I\'ll keep an eye out',pri:1,f:shop}]);}
+ if(q.got&&!q.done){q.done=true;return dialog('The Armorer',['"My stone! Hah. Fifteen off the harness, as promised."','<span class="mut">Tourney armor now 85 crowns</span>'],[{l:'Back to the shop',pri:1,f:shop}]);}
+ shop();
+}
+const price=i=>i===3&&Q.stone&&Q.stone.done?85:PRICES[i];
+function fenceRing(){
+ const q=Q.ring;q.sold=true;q.kept=false;q.done=true;G.cr+=30;
+ const risk=G.out===0?.75:G.out===1?.35:G.out===2?.5:.25;
+ q.riskAt=absT()+rnd(60,200);q.risk=risk;
+ dialog('The Armorer',['He bites the ring, squints at the engraving, and counts out thirty crowns. "Didn\'t see you. Didn\'t see this."','<span class="mut">+30 crowns. Someone may recognise it.</span>']);
+}
+function questTick(){
+ const q=Q.ring;
+ if(q.sold&&q.riskAt&&absT()>=q.riskAt){q.riskAt=0;
+  if(Math.random()<q.risk){G.heat=Math.min(100,G.heat+35);let b=null,bd=1e9;for(const g of GU){const d=dist(g.x,g.y,P.x,P.y);if(d<bd){bd=d;b=g;}}if(b&&bd<380){b.st='chase';b.lost=0;}
+   dialog('Recognised!',['Lady Rosamund\'s maid spots her mistress\'s ring on the armorer\'s tray. The armorer, loyal to his purse, points straight at you.','"THAT\'S the one who sold it!"','<span class="mut">Heat +35</span>']);}
+  else toast('The ring is melted down. Nobody will ever know.');
+ }
+}
+/* daily diminishing returns on stalls */
+function playMult(k){const key=k+'@'+G.day;PLAYS[key]=(PLAYS[key]||0)+1;const n=PLAYS[key];if(n===4)toast('The barker yawns. Prizes are thinner for regulars today.');return n>3?.5:1;}
+/* ambient barks */
+const BARKS={
+ maud:['"Wrists, boy. It\'s all in the wrists."','"I shot a stag at three hundred paces. Drunk."','"Ring Toss is for children and cheats."'],
+ pip:['"My master snores louder than the quintain creaks."','"One day I\'ll ride in the Lists. One day."','"Duck. Always duck."'],
+ ced:['"Fools and peasants. What a festival."','"Is that a jester? I could use the practice."'],
+ wren:['"Mind your purse, fool."','"Guards walk in circles. So should you."','"Everything has a price. Even favours."'],
+ baron:['"More wine! The Chancellor is paying."','"Regency by winter, mark me…"'],
+ duch:['"Dreadfully dull this year."','"Where are my entertainers?"'],
+ bran:['"Eyes open, lads. The fool is still loose."','"Something stinks about this whole affair."'],
+ arm:['"Steel\'s honest. People ain\'t."','"Hundred crowns, not a copper less."'],
+ gos1:['"Did you hear—?"','"Psst. Over here."'],gos2:['"You\'ll never believe it…"'],gos3:['"Hic. I know things. Things!"'],
+ kid1:['"Crown for chaos!"','"I can make a guard cry."'],kid2:['"Got a crown, mister?"'],kid3:['"Guards are slow. I\'m fast."'],
+ ros:['"Has anyone SEEN my ring?"','"This is a catastrophe."'],joey:['"*sniff*"','"It was the best apple ever."'],
+ ans:['"Lord, my beads…"','"Peace, children."'],hilde:['"BIDDY! Here, Biddy!"','"Small steps, she\'s skittish."']
+};
+function barkTick(dt){
+ if(bark){bark.t-=dt;if(bark.t<=0)bark=null;return;}
+ barkCD-=dt;if(barkCD>0)return;barkCD=rnd(5,9);
+ let best=null,bd=150;for(const n of NPCS){if(!n.look||!avail(n)||!BARKS[n.id])continue;const d=dist(n.x,n.y,P.x,P.y);if(d<bd&&d>30){bd=d;best=n;}}
+ if(best){let txt=pick(BARKS[best.id]);if(QDEF[{ros:'ring',joey:'apple',ans:'beads',hilde:'goose'}[best.id]]){const q=Q[{ros:'ring',joey:'apple',ans:'beads',hilde:'goose'}[best.id]];if(q.done)txt=pick(['"Bless that fool."','"Lovely day, isn\'t it?"','"Ha! Look who it is."']);}bark={n:best,txt,t:3.6};}
+}
+function gooseTick(dt){
+ const g=NPCS.find(n=>n.id==='it_goose');if(Q.goose.got)return;
+ const d=dist(g.x,g.y,P.x,P.y),loud=P.mv>0&&G.moveMode!=='sneak'&&!G.sneakLock;
+ g.t=(g.t||0)-dt;
+ if(d<85&&loud){g.a=Math.atan2(g.y-P.y,g.x-P.x)+Math.sin(performance.now()/300)*.4;moveTo(g,g.x+Math.cos(g.a)*40,g.y+Math.sin(g.a)*40,G.moveMode==='sprint'?80:60,dt);if(!g.honk||performance.now()-g.honk>2500){g.honk=performance.now();if(d<60)toast('HONK! The goose flees. Sneak up on it.');}}
+ else{if(g.t<=0||!g.tx){g.t=rnd(2,5);const a=Math.random()*TAU;g.tx=clamp(g.x+Math.cos(a)*60,40,560);g.ty=clamp(g.y+Math.sin(a)*60,520,1150);}g.a=Math.atan2(g.ty-g.y,g.tx-g.x);if(moveTo(g,g.tx,g.ty,14,dt))g.tx=0;}
 }
 
 /* ================= movement & stealth logic ================= */
@@ -558,7 +689,7 @@ function mapUpdate(dt){
  for(const g of GU)g.rays=coneRays(g);
  {let ch=false,ms=0,sn=false;for(const g of GU){if(g.st==='chase')ch=true;else ms=Math.max(ms,g.sus);if(g.see)sn=true;}
   G.vs=ch?'hunted':G.hidden?'hidden':ms>.05?'sus':sn?'exposed':inCrowd()?'crowd':'unseen';G.vsS=ms;}
- actorsUpdate(dt);
+ actorsUpdate(dt);gooseTick(dt);barkTick(dt);questTick();if(paused)return;
  if(!chasing)G.heat=Math.max(0,G.heat-dt*1.5);
  if(G.heat>=100){capture();return;}
  if(F.spy==='active'&&G.t>=1080&&G.hidden&&dist(P.x,P.y,650,690)<85){
@@ -599,7 +730,7 @@ function night(){
 function listsClosed(){F.tourney='missed';dialog('The Lists Close',['The heralds bar the gates. The tournament goes on without you.'],[{l:'Continue',pri:1,f:()=>ending(F.duchDone?'duch':'outlaw')}]);}
 function objective(){
  if(!F.papers)return'Find tournament entry papers';
- if(!G.owned.includes(3))return`Earn 100 crowns for tourney armor (${G.cr}/100)`;
+ if(!G.owned.includes(3))return`Earn ${price(3)} crowns for tourney armor (${G.cr}/${price(3)})`;
  if(G.day<3)return'Survive to day 3; train while you can';
  return G.t<660?'The Lists open at 11:00':'Enter the Lists before 14:00, in armor';
 }
@@ -1104,6 +1235,8 @@ function setup3D(){
   let g=new Geo();g.disc(1,12,0,'#000');MESH.blob=mesh(g);MESH.dyn=R3.gl.createBuffer();MESH.patron=Array.from({length:NPAT},(_,k)=>personMeshes({...randPerson(srand(3+k*7)),lod:1}));
   g=new Geo();for(let i=0;i<20;i++){const a0=i/20*Math.PI*2,a1=(i+1)/20*Math.PI*2;g.quad([Math.cos(a0)*.62,0,Math.sin(a0)*.62],[Math.cos(a1)*.62,0,Math.sin(a1)*.62],[Math.cos(a1)*1.02,0,Math.sin(a1)*1.02],[Math.cos(a0)*1.02,0,Math.sin(a0)*1.02],'#ff3b30',1,[0,-1,0]);}MESH.guardRing=mesh(g);
   g=new Geo();g.sph(.22,'#e8b848',1,0,0,0,2,4);MESH.mark=mesh(g);
+  g=new Geo();g.sph(.13,'#ffe39a',.9,0,0,0,3,6);g.disc(.35,10,-.3,'#ffd36b',.6);MESH.item=mesh(g);
+  g=new Geo();g.ell(.28,.2,.4,0,.32,0,'#f4efe4',0,5,8);g.ell(.07,.24,.07,0,.6,.32,'#f4efe4',0,4,6);g.ell(.08,.08,.09,0,.85,.36,'#f4efe4',0,4,6);g.box(.05,.04,.12,'#e8a024',0,0,.83,.47);for(const s of[-1,1])g.box(.04,.15,.04,'#e8a024',0,s*.08,0,0);MESH.goose=mesh(g);
   g=new Geo();for(let i=0;i<24;i++){const a0=i/24*Math.PI*2,a1=(i+1)/24*Math.PI*2;g.quad([Math.cos(a0)*8.2,0,Math.sin(a0)*8.2],[Math.cos(a1)*8.2,0,Math.sin(a1)*8.2],[Math.cos(a1)*8.6,0,Math.sin(a1)*8.6],[Math.cos(a0)*8.6,0,Math.sin(a0)*8.6],'#85b569',1,[0,-1,0]);}MESH.ring=mesh(g);
   g=new Geo();g.m=M4.I();g.with(M4.RZ(Math.PI/2),()=>{g.box(.45,1.6,.5,'#4d3e31',0,0,-1.6,0);});g.sph(.2,'#ad896c',0,.2,.25,0,3,6);g.at(0,0,0);g.disc(1,10,.02,'#591616');MESH.body=mesh(g);
   MESH.rope={pav:ropeMesh('pav'),lists:ropeMesh('lists')};
@@ -1238,13 +1371,16 @@ function render3D(dt){
   n._fa=turnAngle(n._fa,wantFace,6,dt);
   const fa=n._fa;
   if(n.kid)drawP(MESH.npc[n.id],n.x/10,n.y/10,n.mv?n.a:fa,n.walk||0,n.mv||0,.68,null,n.st==='pester'?'walk':'sprint',n.st==='pester'||near===n,i*1.3);
-  else drawP(MESH.npc[n.id],n.x/10,n.y/10,fa,0,0,1.08,null,'idle',near===n,i*1.3);});
+  else drawP(MESH.npc[n.id],n.x/10,n.y/10,fa,0,0,n.kidSize?.68:1.08,null,'idle',near===n||(bark&&bark.n===n),i*1.3);});
+ for(const n of NPCS){if(!n.item||!avail(n))continue;
+  if(n.item==='goose'){const hop=n.mv?Math.abs(Math.sin(tt*14))*.06:0;drawM(MESH.goose,M4.mul(M4.T(n.x/10,hop,n.y/10),M4.RY(Math.PI/2-(n.a||0))));}
+  else drawM(MESH.item,M4.mul(M4.T(n.x/10,.4+Math.sin(tt*3+n.x)*.08,n.y/10),M4.RY(tt*2)));}
  const cf=Math.cos(camH),sf=Math.sin(camH);
  for(const p of PATRONS){const dx=p.x-P.x,dy=p.y-P.y;if(dx*dx+dy*dy>760*760||dx*cf+dy*sf<-90)continue;
   const gest=p.gid>=0?GROUPS[p.gid].spk===p&&!p.mv:p.st==='talk';
   drawP(MESH.patron[p.m],p.x/10,p.y/10,p.a,p.walk,p.mv,1.06,null,'walk',gest,p.id*2.1+.5);}
  if(thief)drawP(MESH.thief,thief.x/10,thief.y/10,thief.a,thief.walk,1,1.08,null,'sprint',false,3);
- if(near)drawM(MESH.mark,M4.mul(M4.T(near.x/10,(near.kid?1.9:near.look?2.75:2.2)+Math.sin(tt*3)*.12,near.y/10),M4.mul(M4.RY(tt*2),M4.S(.7,1.4,.7))));
+ if(near)drawM(MESH.mark,M4.mul(M4.T(near.x/10,(near.kid||near.kidSize?1.9:near.item?1.3:near.look?2.75:2.2)+Math.sin(tt*3)*.12,near.y/10),M4.mul(M4.RY(tt*2),M4.S(.7,1.4,.7))));
 
  gl.enable(gl.BLEND);gl.depthMask(false);
  const blob=(x,z,s)=>drawM(MESH.blob,M4.mul(M4.T(x,.04,z),M4.S(s,1,s)),[1,1,1],.34);
@@ -1296,8 +1432,8 @@ function rg(x,y,r0,r1,stops){const g=cx.createRadialGradient(x,y,r0,x,y,r1);stop
 function overlay(){
  cx.clearRect(0,0,W,H);
  for(const n of NPCS){
-  if(!avail(n))continue;const d=dist(n.x,n.y,P.x,P.y);if(d>220)continue;
-  const p=proj(n.x/10,n.look?2.35:1.7,n.y/10);if(!p||p.x<-40||p.x>W+40)continue;
+  if(!avail(n))continue;const d=dist(n.x,n.y,P.x,P.y);if(d>(n.item?110:220))continue;
+  const p=proj(n.x/10,n.item?1:n.kidSize?1.7:n.look?2.35:1.7,n.y/10);if(!p||p.x<-40||p.x>W+40)continue;
   cx.globalAlpha=clamp((220-d)/80,0,1);
   label(n.n,p.x,p.y,near===n?'#261306':'#ede0c8',near===n?'#e2a838':null);
   cx.globalAlpha=1;
@@ -1314,6 +1450,7 @@ function overlay(){
   }
  }
  if(thief){const p=proj(thief.x/10,2.4,thief.y/10);if(p)label('Pickpocket!',p.x,p.y,'#fff','#9e2a24');}
+ if(bark&&avail(bark.n)){const n=bark.n,p=proj(n.x/10,n.kidSize?2.2:3,n.y/10);if(p&&p.x>-60&&p.x<W+60){cx.globalAlpha=Math.min(1,bark.t*2);cx.font="italic 600 12px 'Alegreya Sans',sans-serif";const w=Math.min(W*.6,cx.measureText(bark.txt).width+16);cx.fillStyle='rgba(243,232,210,.94)';rr(p.x-w/2,p.y-20,w,22,10);cx.fill();cx.beginPath();cx.moveTo(p.x-5,p.y+2);cx.lineTo(p.x,p.y+9);cx.lineTo(p.x+5,p.y+2);cx.fill();cx.fillStyle='#2a1a22';cx.textAlign='center';cx.fillText(bark.txt,p.x,p.y-5,w-10);cx.textAlign='left';cx.globalAlpha=1;}}
  visBadge();
 
  minimap();
@@ -1380,7 +1517,7 @@ function minimap(){
  cx.fillStyle='#3b522a';cx.fillRect(x0,y0,mw,mh);
  for(const z of ZONES){cx.fillStyle=z.g;cx.globalAlpha=.72;cx.fillRect(x0+z.x*k,y0+z.y*k,z.w*k,z.h*k);}cx.globalAlpha=1;
  cx.fillStyle='#2e1e14';for(const o of SOLID)if(!o.low||o.w>20)cx.fillRect(x0+o.x*k,y0+o.y*k,o.w*k,o.h*k);
- for(const n of NPCS){if(!avail(n))continue;cx.fillStyle=n.look?'#ede0c8':'#e2a838';cx.fillRect(x0+n.x*k-1.5,y0+n.y*k-1.5,3,3);}
+ for(const n of NPCS){if(!avail(n))continue;if(n.item&&!Q[n.item].known)continue;cx.fillStyle=n.item?'#ffe39a':n.look?'#ede0c8':'#e2a838';cx.fillRect(x0+n.x*k-1.5,y0+n.y*k-1.5,3,3);}
  for(const g of GU){
   const gx=x0+g.x*k,gy=y0+g.y*k;
   cx.fillStyle=g.st==='chase'?'rgba(255,75,55,.52)':'rgba(240,145,45,.34)';
@@ -1527,15 +1664,15 @@ function bottle(x,y,h,col,glowA){
 function ringShape(x,y,r,a,col){cx.save();cx.globalAlpha=a===undefined?1:a;cx.lineWidth=Math.max(3,r*.22);cx.strokeStyle=shade(col||'#d9a332',.55);cx.beginPath();cx.ellipse(x,y+1.5,r,r*.36,0,0,TAU);cx.stroke();cx.strokeStyle=col||'#e8b444';cx.beginPath();cx.ellipse(x,y,r,r*.36,0,0,TAU);cx.stroke();cx.strokeStyle='rgba(255,255,255,.55)';cx.lineWidth=1.5;cx.beginPath();cx.ellipse(x,y-1,r,r*.36,0,Math.PI*1.1,Math.PI*1.6);cx.stroke();cx.restore();}
 function RingToss(){
  const g={key:'ring',title:'Ring Toss',gest:[{k:'swipeUp',l:'Flick up'}],help:['Flick a ring at the glowing green bottle as it slides along the shelf.','Drag up and watch the soft arc: green means good height. Rings take a moment to fly, so lead the moving bottle.'],goal:'5 rings',over:false};
- let n=0,hits=0,t=0,ph=0,s=null,cur=null,fly=null,stuck=0,fall=[];const tol=20*(1+.15*G.sk.aim);
+ let n=0,hits=0,t=0,ph=0,s=null,cur=null,fly=null,stuck=0,fall=[],chain=0,bonus=0;const tol=20*(1+.15*G.sk.aim);
  const shelfY=()=>H*.34;
  const spd=()=>1.1+n*.15,peg=(ahead)=>({x:W/2+Math.sin(ph+(ahead||0)*spd())*W*.3,y:H*.3});
  const land=(dx,dy)=>({x:W/2+dx*2.2,y:H*.88+dy*2.2});
  g.update=dt=>{t+=dt;ph+=dt*spd();for(const f of fall){f.vy+=900*dt;f.x+=f.vx*dt;f.y+=f.vy*dt;}fall=fall.filter(f=>f.y<H+40);
   if(fly){fly.t+=dt;if(fly.t>=.55){const pg=peg(),ok=Math.abs(fly.lx-pg.x)<tol&&Math.abs(fly.ly-pg.y)<24;
-   if(ok){hits++;stuck++;g.learned=true;fxBurst(pg.x,pg.y-10,'#ffd36b',20);fxText(pg.x,pg.y-40,'Ringer!','#ffe08a',26);}
-   else{fall.push({x:fly.lx,y:fly.ly,vx:(Math.random()-.5)*120,vy:-160});fxText(fly.lx,fly.ly-20,Math.abs(fly.lx-pg.x)<tol*2.2&&Math.abs(fly.ly-pg.y)<50?'Close!':'Clank',Math.abs(fly.lx-pg.x)<tol*2.2?'#ffb86b':'#ede0c8',22);}
-   fly=null;n++;if(n>=5){g.over=true;g.result={hits};g.grade=hits/5;g.sum=[`${hits} of 5 ringers`,`You win ${Math.round(hits*1.6)} crowns.`];}}}};
+   if(ok){hits++;stuck++;chain++;g.learned=true;fxBurst(pg.x,pg.y-10,'#ffd36b',20);fxText(pg.x,pg.y-40,chain>=2?`Ringer! ${chain}x`:'Ringer!','#ffe08a',26);if(chain>=2){bonus++;fxText(W/2,H*.55,'+1 streak crown','#9be29b',18);}}
+   else{chain=0;fall.push({x:fly.lx,y:fly.ly,vx:(Math.random()-.5)*120,vy:-160});fxText(fly.lx,fly.ly-20,Math.abs(fly.lx-pg.x)<tol*2.2&&Math.abs(fly.ly-pg.y)<50?'Close!':'Clank',Math.abs(fly.lx-pg.x)<tol*2.2?'#ffb86b':'#ede0c8',22);}
+   fly=null;n++;if(n>=5){g.over=true;g.result={hits,bonus};g.grade=hits/5;g.sum=[`${hits} of 5 ringers`,`${Math.round(hits*1.6)} crowns${bonus?` + ${bonus} streak bonus`:''}.`];}}}};
  g.down=p=>{if(!fly&&n<5){s={x:p.x,y:p.y};cur={x:p.x,y:p.y};}};
  g.move=p=>{if(s)cur={x:p.x,y:p.y};};
  g.up=p=>{if(!s||fly)return;const dx=p.x-s.x,dy=p.y-s.y;s=null;cur=null;if(dy>-25)return;const L=land(dx,dy);fly={x0:W/2,y0:H*.88,lx:L.x,ly:L.y,t:0};};
@@ -1568,7 +1705,7 @@ function RingToss(){
  g.hint=()=>{if(fly||s)return;const c=t%1.5/1.5,pg=peg(.55),p=clamp(c/.5,0,1);finger(lerp(W/2,W/2+(pg.x-W/2)*.3,p)+8,lerp(H*.9,H*.72,p),c<.5?.2:0,c<.8?.85:0);coachTip('Drag up: the arc shows where it lands',H*.62);};
  return g;
 }
-function playRing(dare){startMini(RingToss(),r=>{spend(30);const c=Math.round(r.hits*1.6);G.cr+=c;if(dare&&!F.maud){if(r.hits>=4){F.maud=true;placeMaud();G.sk.aim=Math.min(3,G.sk.aim+1);dialog('Old Maud',['"Ha! Fine hands. Aim +1. Now come find me at the dart board in the tavern yard."']);}else dialog('Old Maud',['"Hah. Come back when your wrists grow up."']);}else toast(`+${c} crowns`);});}
+function playRing(dare){const mu=playMult('ring');startMini(RingToss(),r=>{spend(30);const c=Math.round((r.hits*1.6+r.bonus)*mu);G.cr+=c;if(dare&&!F.maud){if(r.hits>=4){F.maud=true;placeMaud();G.sk.aim=Math.min(3,G.sk.aim+1);dialog('Old Maud',['"Ha! Fine hands. Aim +1. Now come find me at the dart board in the tavern yard."']);}else dialog('Old Maud',['"Hah. Come back when your wrists grow up."']);}else toast(`+${c} crowns`);});}
 
 /* ================= DARTS ================= */
 const DNUM=[20,1,18,4,13,6,10,15,2,17,3,19,7,16,8,11,14,9,12,5];
@@ -1627,7 +1764,7 @@ function Darts(){
  g.hint=()=>{if(flight)return;if(!aim){const c=t%1.4/1.4;finger(W/2+10,H*.66,c<.3?c*3:0);coachTip('Press and hold anywhere to aim',H*.76);}else if(still<sweetStart)coachTip('Hold still… wait for green',H*.76);};
  return g;
 }
-function playDarts(lesson){startMini(Darts(),r=>{spend(30);G.cr+=r.payout;if(lesson&&!F.maud2){if(r.tot>=24){F.maud2=true;placeMaud();G.sk.aim=Math.min(3,G.sk.aim+1);dialog('Old Maud',['"Steady hands and cool nerves under pressure. Aim +1."']);}else dialog('Old Maud',[`"${r.tot}? Twenty-four is the mark I set. Mind your breath and the draft."`]);}else toast(`+${r.payout} crowns`);});}
+function playDarts(lesson){const mu=playMult('darts');startMini(Darts(),r=>{spend(30);r.payout=Math.round(r.payout*mu);G.cr+=r.payout;if(lesson&&!F.maud2){if(r.tot>=24){F.maud2=true;placeMaud();G.sk.aim=Math.min(3,G.sk.aim+1);dialog('Old Maud',['"Steady hands and cool nerves under pressure. Aim +1."']);}else dialog('Old Maud',[`"${r.tot}? Twenty-four is the mark I set. Mind your breath and the draft."`]);}else toast(`+${r.payout} crowns`);});}
 
 /* ================= HEX THE CHICKEN ================= */
 const SIG=['penta','tri','eye','moon','runes','spiral','hand','key','sun','star'];
@@ -1703,21 +1840,21 @@ function Hex(){
  g.hint=()=>{if(!ch||res)return;const s=clamp(Math.min(W,H)/420,1,1.4),hx2=ch.x+Math.cos(ch.look)*11*s,hy2=ch.y+Math.sin(ch.look)*11*s;cx.strokeStyle=`rgba(255,226,140,${.6+.3*Math.sin(t*8)})`;cx.lineWidth=2.5;circ(hx2,hy2,16+3*Math.sin(t*8));cx.stroke();coachTip(ch.mode==='peck'?'She\'s glancing… which sigil?':'Watch her head when she stops',Math.min(H-50,ch.y>H*.5?H*.2:H*.8));};
  return g;
 }
-function playHex(){startMini(Hex(),r=>{spend(30);G.cr+=r.crowns;toast(`+${r.crowns} crowns`);});}
+function playHex(){const mu=playMult('hex');startMini(Hex(),r=>{spend(30);const c=Math.round(r.crowns*mu)+(r.hexes===5?3:0);G.cr+=c;toast(r.hexes===5?`Perfect reading! +${c} crowns`:`+${c} crowns`);});}
 
 /* ================= JUGGLE ================= */
 function club(x,y,rot,col,s){cx.save();cx.translate(x,y);cx.rotate(rot);cx.scale(s||1,s||1);cx.fillStyle='rgba(0,0,0,.2)';cx.beginPath();cx.ellipse(2,-4,10,18,0,0,TAU);cx.fill();cx.fillStyle=col;cx.beginPath();cx.moveTo(0,-26);cx.bezierCurveTo(13,-24,12,-2,5,6);cx.lineTo(3,20);cx.lineTo(-3,20);cx.lineTo(-5,6);cx.bezierCurveTo(-12,-2,-13,-24,0,-26);cx.fill();cx.fillStyle='#f4ead8';cx.fillRect(-8,-8,16,4);cx.fillStyle='#e2b850';rr(-5,18,10,6,3);cx.fill();cx.fillStyle='rgba(255,255,255,.4)';cx.beginPath();cx.ellipse(-4,-14,2.5,8,0,0,TAU);cx.fill();cx.restore();}
 function glove(x,y,open,col){cx.save();cx.translate(x,y);cx.fillStyle=col||'#c9352c';rr(-14,10,28,16,5);cx.fill();cx.fillStyle='#e0a92e';rr(-15,8,30,6,3);cx.fill();cx.fillStyle='#fff8ec';cx.strokeStyle='#3a2430';cx.lineWidth=1.5;cx.beginPath();cx.ellipse(0,2,15,10+open*3,0,0,TAU);cx.fill();cx.stroke();for(let i=-1;i<=1;i++){rr(i*8-3,-10-open*4,6,12,3);cx.fill();cx.stroke();}cx.restore();}
 function Juggle(kind){
- const sal=kind==='salon',g={key:'juggle',title:sal?"The Duchess's Salon":'Street Show',gest:[{k:'tap',l:'Tap the lane'}],help:['Clubs drop in three lanes. Tap a lane just as its club reaches the glowing hand.','Dead-centre catches are Perfect. Chain catches for a combo. 20 clubs.'],goal:sal?'Catch 70% to win favor':'70%+ catches a herald\'s eye',over:false};
- let balls=[],spawned=0,hits=0,perf=0,st=0,t=0,combo=0,best=0,glowL=[0,0,0],miss=[0,0,0];const win=28+6*G.sk.charm,line=()=>H*.72,lx=l=>l*W/3+W/6;
+ const sal=kind==='salon',g={key:'juggle',title:sal?"The Duchess's Salon":'Street Show',gest:[{k:'tap',l:'Tap the lane'}],help:['Clubs drop in three lanes. Tap a lane just as its club reaches the glowing hand.','Dead-centre catches are Perfect. Gilded clubs pay extra; a 10-catch combo earns a tip. 20 clubs.'],goal:sal?'Catch 70% to win favor':'70%+ catches a herald\'s eye',over:false};
+ let balls=[],spawned=0,hits=0,perf=0,st=0,t=0,combo=0,best=0,glowL=[0,0,0],miss=[0,0,0],gold=0;const win=28+6*G.sk.charm,line=()=>H*.72,lx=l=>l*W/3+W/6;
  g.update=dt=>{t+=dt;st-=dt;for(let i=0;i<3;i++){glowL[i]=Math.max(0,glowL[i]-dt*4);miss[i]=Math.max(0,miss[i]-dt*3);}
-  const k=spawned/20;if(spawned<20&&st<=0){balls.push({l:Math.floor(Math.random()*3),y:-30,c:CROWDC[spawned%CROWDC.length],r:Math.random()*6});spawned++;st=.95-k*.45;}
+  const k=spawned/20;if(spawned<20&&st<=0){const gd=spawned%6===5;balls.push({l:Math.floor(Math.random()*3),y:-30,c:gd?'#ffd36b':CROWDC[spawned%CROWDC.length],r:Math.random()*6,gold:gd});spawned++;st=.95-k*.45;}
   const v=240+k*150;for(const b of balls){b.y+=v*dt;b.r+=dt*8;}
   balls=balls.filter(b=>{if(b.y>line()+win){combo=0;miss[b.l]=1;fxText(lx(b.l),line()+50,'Dropped','#ff9b8a',18);return false;}return true;});
-  if(spawned>=20&&!balls.length){g.over=true;g.result={pct:hits/20};g.grade=hits/20;g.sum=[`${Math.round(hits/20*100)}%`,`${hits} of 20 caught · ${perf} perfect · best combo ${best}`];}};
+  if(spawned>=20&&!balls.length){g.over=true;g.result={pct:hits/20,gold,best};g.grade=hits/20;g.sum=[`${Math.round(hits/20*100)}%`,`${hits} of 20 caught · ${perf} perfect · best combo ${best}${gold?` · ${gold} gilded`:''}`];}};
  g.down=p=>{const l=clamp(Math.floor(p.x/(W/3)),0,2),b=balls.find(q=>q.l===l&&Math.abs(q.y-line())<win);
-  if(b){const pf=Math.abs(b.y-line())<win*.38;hits++;if(pf)perf++;combo++;best=Math.max(best,combo);glowL[l]=1;balls.splice(balls.indexOf(b),1);fxBurst(lx(l),line(),b.c,pf?18:10,pf?240:170);fxText(lx(l),line()-56,pf?'Perfect!':'Good',pf?'#ffe08a':'#ede0c8',pf?22:18);if(combo>=3)fxText(lx(l),line()-84,`${combo}x`,'#9be29b',20);if(hits>=3)g.learned=true;}
+  if(b){const pf=Math.abs(b.y-line())<win*.38;hits++;if(pf)perf++;combo++;if(b.gold){gold++;fxText(lx(l),line()-110,'Gilded club! +2','#ffd36b',20);}best=Math.max(best,combo);glowL[l]=1;balls.splice(balls.indexOf(b),1);fxBurst(lx(l),line(),b.c,pf?18:10,pf?240:170);fxText(lx(l),line()-56,pf?'Perfect!':'Good',pf?'#ffe08a':'#ede0c8',pf?22:18);if(combo>=3)fxText(lx(l),line()-84,`${combo}x`,'#9be29b',20);if(hits>=3)g.learned=true;}
   else{combo=0;miss[l]=1;}};
  g.draw=()=>{
   const c1=sal?'#4a2058':'#6e1824',c2=sal?'#2a1033':'#3a0c14';
@@ -1739,8 +1876,8 @@ function Juggle(kind){
 }
 function playJuggle(kind){
  if(kind==='street'&&G.out===3)return toast('Nobody tips a juggler in full armor.');
- startMini(Juggle(kind),r=>{spend(30);const pct=r.pct;
-  if(kind==='street'){const c=Math.round(pct*8);G.cr+=c;G.renown+=Math.round(pct*6);if(G.out===0)G.heat=Math.min(100,G.heat+8);if(pct>=.7&&!F.invite){F.invite=true;return dialog('A Herald Approaches',['"The Duchess Isolde saw your show. She invites you to her pavilion."'],[{l:'Take ribbon',pri:1}]);}toast(`+${c} crowns`);}
+ const mu=kind==='street'?playMult('juggle'):1;startMini(Juggle(kind),r=>{spend(30);const pct=r.pct;
+  if(kind==='street'){const c=Math.round((pct*8+r.gold*2+(r.best>=10?3:0))*mu);G.cr+=c;G.renown+=Math.round(pct*6);if(G.out===0)G.heat=Math.min(100,G.heat+8);if(pct>=.7&&!F.invite){F.invite=true;return dialog('A Herald Approaches',['"The Duchess Isolde saw your show. She invites you to her pavilion."'],[{l:'Take ribbon',pri:1}]);}toast(`+${c} crowns`);}
   else{if(pct>=.7){G.favor++;G.cr+=5;const up=G.sk.charm<3;if(up)G.sk.charm++;dialog('Duchess Isolde',[`"Charming." Favor ${Math.min(G.favor,2)}/2.`,up?'<span class="mut">Charm +1 (wider catch window)</span>':'']);}else dialog('Duchess Isolde',['"Dull."']);}
  });
 }
@@ -1780,7 +1917,7 @@ function Quintain(){
  g.hint=()=>{const by=H*.76;if(st==='aim'){finger(W/2+10,by+40,Math.abs(m-.5)<gw/2?.5:0);coachTip('Tap when the white marker is in the green',by+80);}else if(st==='wait')coachTip('Watch the sandbag swing round…',H*.2);else if(st==='duck')finger(W/2+10,H*.6,.6);};
  return g;
 }
-function playQuin(){startMini(Quintain(),r=>{spend(30);if(r.ok>=4){F.pip=true;if(G.sk.lance<3)G.sk.lance++;dialog('Squire Pip',['"You\'re better at this than my master! Lance +1."']);}else dialog('Squire Pip',['"Four clean passes is the mark."']);});}
+function playQuin(){startMini(Quintain(),r=>{spend(30);if(r.ok>=4){const fresh=!F.pip;F.pip=true;const up=G.sk.lance<3;if(up)G.sk.lance++;G.cr+=fresh?4:2;dialog('Squire Pip',[up?'"You\'re better at this than my master! Lance +1."':'"Nothing left to teach that arm. Here, from my master\'s purse. He won\'t miss it."',`<span class="mut">+${fresh?4:2} crowns</span>`]);}else dialog('Squire Pip',['"Four clean passes is the mark."']);});}
 
 /* ================= BEAR ================= */
 function bearSprite(x,y,s,face,mode,tt){
@@ -1916,7 +2053,7 @@ function Sword(o){
  const d=o.d,B=G.sk.blade,oc=o.col||'#365a8a',hint=F.cedLost||B>=2,alley=o.set==='alley';
  const g={key:'duel',title:'Duel: '+o.name,gest:[{k:'swipeAcross',l:'Swipe across'},{k:'tap',l:'Tap ✦ openings'}],help:['When he winds up, a slash line glows. SWIPE ACROSS it before it lands to parry. Parry in the gold moment for a riposte.','Tap the gold ✦ marks that open on him to strike.','He may feint: the line can jump mid-swing.'+(alley?' Keep your nerve up.':' Keep the crowd entertained.')],goal:'First to land the touches wins',over:false};
  const opp={hp:o.hp||3,max:o.hp||3,st:'idle',t:0,dur:1,line:null,feint:false,sw:false,ok:false,flash:0,lean:0};
- const me={hp:o.php||3,max:o.php||3,crowd:70,flash:0};
+ const pie=G.pie?1:0;if(pie){G.pie=0;}const me={hp:(o.php||3)+pie,max:(o.php||3)+pie,crowd:70,flash:0};
  let marks=[],swipe=[],trail=[],tt=0,slashFx=null,finished=false;
  const perf=.3+.04*B,AR=()=>({cx:W/2,cy:H*.42});
  function end(win,m){if(finished)return;finished=true;g.over=true;g.result={win};g.grade=win?.4+.6*me.hp/me.max:.25*(opp.max-opp.hp)/opp.max;g.sum=[win?'Victory!':'Defeat',m];}
@@ -2107,9 +2244,9 @@ function ending(k){
 }
 
 const CLUES={stab:'The dead entrant was stabbed, not drunk.',steward:"The Chancellor's steward was at the jester's wagon before the ceremony.",club:'Your juggling club was weighted with lead, sold to the steward.'};
-$('#bJ').onclick=()=>{if(paused||scene)return;const s=G.sk;dialog('Journal',[`<b>${esc(objective())}</b>`,`<div class="sk"><div><b>${s.aim}</b>Aim</div><div><b>${s.lance}</b>Lance</div><div><b>${s.blade}</b>Blade</div><div><b>${s.charm}</b>Charm</div></div>`,`<h3>Clues ${G.clues.length}/3</h3>`+(G.clues.length?'<ul>'+G.clues.map(c=>`<li>${CLUES[c]}</li>`).join('')+'</ul>':'<span class="mut">None yet.</span>'),`<h3>Rumors</h3>`+(G.rum.length?'<ul>'+G.rum.map(i=>`<li>${esc(RUMORS[i])}</li>`).join('')+'</ul>':'<span class="mut">Talk to gossips.</span>')],[{l:'Close',pri:1}]);};
-$('#bB').onclick=()=>{if(paused||scene)return;dialog('Bag',[`${G.cr} crowns · Entry papers: ${F.papers?'yes (Aldric of Hollin)':'none'}`],[...G.owned.map(i=>({l:`${G.out===i?'Wearing: ':'Wear '}${OUTFITS[i].n} (${Math.round(OUTFITS[i].v*100)}%)`,dis:G.out===i,f:()=>{G.out=i;}})),{l:'Close',pri:1}]);};
-$('#bH').onclick=()=>{if(inCrowd()){G.hidden=true;toast('You blend into the crowd. Moving breaks cover.');}};
+$('#bJ').onclick=()=>{if(paused||scene)return;const s=G.sk;dialog('Journal',[`<b>${esc(objective())}</b>`,`<div class="sk"><div><b>${s.aim}</b>Aim</div><div><b>${s.lance}</b>Lance</div><div><b>${s.blade}</b>Blade</div><div><b>${s.charm}</b>Charm</div></div>`,`<h3>Clues ${G.clues.length}/3</h3>`+(G.clues.length?'<ul>'+G.clues.map(c=>`<li>${CLUES[c]}</li>`).join('')+'</ul>':'<span class="mut">None yet.</span>'),`<h3>Errands</h3>`+(Object.keys(QDEF).some(k=>Q[k].known||Q[k].got)?'<ul>'+Object.keys(QDEF).filter(k=>Q[k].known||Q[k].got).map(k=>{const q=Q[k];const st=q.done?(q.sold?'sold':q.eaten?'eaten':'done ✓'):q.got?(q.known?`have it, return to ${QDEF[k].giver}`:'found, owner unknown'):'searching';return`<li>${esc(QDEF[k].name)}: <span class="mut">${esc(st)}</span></li>`;}).join('')+'</ul>':'<span class="mut">Nobody has asked you for help yet.</span>'),`<h3>Rumors</h3>`+(G.rum.length?'<ul>'+G.rum.map(i=>`<li>${esc(RUMORS[i])}</li>`).join('')+'</ul>':'<span class="mut">Talk to gossips.</span>')],[{l:'Close',pri:1}]);};
+$('#bB').onclick=()=>{if(paused||scene)return;dialog('Bag',[`${G.cr} crowns · Entry papers: ${F.papers?'yes (Aldric of Hollin)':'none'}`+(Object.keys(QDEF).filter(k=>Q[k].got&&!Q[k].done).map(k=>' · '+QDEF[k].item).join(''))+(G.pie?' · Hearty pie':'')],[...G.owned.map(i=>({l:`${G.out===i?'Wearing: ':'Wear '}${OUTFITS[i].n} (${Math.round(OUTFITS[i].v*100)}%)`,dis:G.out===i,f:()=>{G.out=i;}})),{l:'Close',pri:1}]);};
+$('#bH').onclick=()=>{if(GU.some(g=>g.st==='chase'&&dist(g.x,g.y,P.x,P.y)<90))return toast('Too late, he\'s right on you! Break line of sight first.');if(inCrowd()){G.hidden=true;toast('You blend into the crowd. Moving breaks cover.');}};
 $('#bA').onclick=()=>{if(paused||scene||!near)return;stick=null;near.a();hud();};
 
 /* ================= one-hand tiered thumb-stick input ================= */
@@ -2131,7 +2268,7 @@ cv.addEventListener('pointerup',upH);cv.addEventListener('pointercancel',upH);
 addEventListener('keydown',e=>{
  const k=e.key.toLowerCase();keys[k]=true;
  if(scene&&mini&&!paused){if((mini.st==='intro'||mini.st==='res')&&(k===' '||k==='enter')){e.preventDefault();miniDown({x:W/2,y:H/2});return;}}
- if((k==='e'||k===' ')&&!paused&&!scene&&near){e.preventDefault();near.a();hud();}
+ if((k==='f'||k===' '||k==='enter')&&!paused&&!scene&&near){e.preventDefault();near.a();hud();}
 });
 addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false;});
 
