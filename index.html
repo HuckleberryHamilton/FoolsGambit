@@ -4,6 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Fool's Gambit</title>
+<meta name="theme-color" content="#100d18">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Fool's Gambit">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Alegreya+SC:wght@500;800&family=Alegreya+Sans:wght@400;700&display=swap" rel="stylesheet">
 <style>
@@ -107,6 +115,7 @@ body{background:radial-gradient(ellipse at 50% 42%,#241a2d 0%,#100d18 72%)}
   </nav>
 </div>
 <div class="ov" id="dlg" hidden><div class="card" id="dlgC"></div></div>
+<div id="rev" style="position:fixed;left:max(6px,env(safe-area-inset-left));bottom:max(4px,env(safe-area-inset-bottom));z-index:10;font:600 9px/1 system-ui,sans-serif;letter-spacing:.05em;color:#fff;opacity:.35;pointer-events:none;user-select:none">rev1</div>
 
 <script>
 {
@@ -221,7 +230,7 @@ const PSPD=65,START=[410,1165];
 const CAMB=[[36,123.5,46,128.5],[66,49.6,78,53.6],[69,7,75,13],[62,3.6,74,4.4],[37.5,1.1,42.5,4.1],[30,51.3,36,51.7],[68,85,76,88]];
 
 let G,F,P,GU,thief,scene=null,paused=false,TR={},mini=null,Q={},PLAYS={},bark=null,barkCD=2;
-function newGame(){
+function resetRun(){
  G={day:1,t:480,cr:3,heat:0,out:0,owned:[0],renown:5,sk:{aim:0,lance:0,blade:0,charm:0},rum:[],clues:[],evT:rnd(55,80),hidden:false,listsMsg:false,bxp:0,favor:0,sneakLock:false,moveMode:'walk',kidFree:false,pie:0};
  F={};TR={};PLAYS={};bark=null;Q=mkQuests();placeMaud();{const gs=NPCS.find(n=>n.id==='it_goose');gs.x=200;gs.y=800;gs.a=0;}
  P={x:START[0],y:START[1],h:-Math.PI/2,walk:0,mv:0,z:0,vz:0,act:null};
@@ -232,13 +241,56 @@ function newGame(){
  thief=null;scene=null;paused=false;mini=null;camH=P.h;
  $('#app').classList.remove('mini');
  hud();
+}
+const TOUCH=matchMedia('(pointer:coarse)').matches;
+const HOWTO='One-hand thumb-stick: small pull = Sneak, mid pull = Walk, wide pull = Sprint, loop your thumb to toggle Sneak Lock. Keyboard: WASD, Shift sprint, Alt sneak, F/Space interact, Q/E peek. Push into anything waist-high to climb onto it, or sprint into it to vault over. Guards wear dark steel with red-and-gold trim; their sight cones stop at walls. Pay an urchin a crown to pester one. Townsfolk have lost things; the journal tracks errands.';
+function newGame(){
+ resetRun();clearRun();saveOn=true;
  dialog('The Opening Ceremony',[
   'The crowd roared. Your clubs flew high, and one of them, too heavy and strangely balanced, struck the king.',
   'Now the guards want the jester. The only road back is the festival tournament: win, and be knighted a lord of the land.',
-  '<span class="mut">One-hand thumb-stick: small pull = Sneak, mid pull = Walk, wide pull = Sprint, loop your thumb to toggle Sneak Lock. Keyboard: WASD, Shift sprint, Alt sneak, F/Space interact, Q/E peek. Push into anything waist-high to climb onto it, or sprint into it to vault over. Guards wear dark steel with red-and-gold trim; their sight cones stop at walls. Pay an urchin a crown to pester one. Townsfolk have lost things; the journal tracks errands.</span>'
+  '<span class="mut">'+(TOUCH?'Drag anywhere to move. A small pull sneaks, a wide pull sprints.':'WASD to move, Shift to sprint, Alt to sneak, F or Space to act.')+'<br>Keep out of the guards\' sight cones. Crowds and hiding spots keep you safe.<br>The Journal holds your goal, your errands and the full controls.</span>'
  ],[{l:'Run',pri:1,f:()=>toast('A gossip in the Midway might know where to find entry papers.')}]);
 }
 
+/* ---- rev1: saving. One run save, plus endings found and minigame coaching kept across runs. ---- */
+const SAVE_KEY='foolsgambit.run',END_KEY='foolsgambit.endings',SEEN_KEY='foolsgambit.seen',SAVE_V=1;
+const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v);}catch(e){return d;}},
+ set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true;}catch(e){return false;}},
+ del(k){try{localStorage.removeItem(k);}catch(e){}}};
+let saveHour=-1,saveWarned=false,saveOn=false;
+function canSave(){return saveOn&&G&&!G.over&&!scene&&!mini&&F.tourney!=='in';}
+function saveRun(){
+ if(!canSave())return;
+ const gs=NPCS.find(n=>n.id==='it_goose');
+ const ok=store.set(SAVE_KEY,{v:SAVE_V,at:Date.now(),G,F,Q,PLAYS,P:{x:P.x,y:P.y,h:P.h},goose:{x:gs.x,y:gs.y}});
+ saveHour=G.day*24+Math.floor(G.t/60);
+ if(!ok&&!saveWarned){saveWarned=true;toast('Your browser would not save this run.');}
+}
+function clearRun(){store.del(SAVE_KEY);saveHour=-1;}
+function readRun(){const d=store.get(SAVE_KEY,null);return d&&d.v===SAVE_V&&d.G&&d.F&&d.Q&&d.P?d:null;}
+function continueRun(d){
+ resetRun();
+ Object.assign(G,d.G);G.hidden=false;Object.assign(F,d.F);PLAYS=d.PLAYS||{};
+ for(const k in Q)if(d.Q[k])Object.assign(Q[k],d.Q[k]);
+ P.x=d.P.x;P.y=d.P.y;P.h=d.P.h;camH=P.h;
+ if(d.goose){const gs=NPCS.find(n=>n.id==='it_goose');gs.x=d.goose.x;gs.y=d.goose.y;}
+ placeMaud();hud();saveOn=true;saveRun();
+ toast(`Day ${G.day} · ${hm(G.t)}. The festival goes on.`);
+}
+function autoSave(){if(G&&!G.over&&G.day*24+Math.floor(G.t/60)!==saveHour)saveRun();}
+addEventListener('visibilitychange',()=>{if(document.hidden)saveRun();});
+addEventListener('pagehide',saveRun);
+function endsFound(){const e=store.get(END_KEY,[]);return Array.isArray(e)?e.filter(k=>ENDS[k]):[];}
+function endsLine(){const e=endsFound();return `Endings found: ${e.length} of ${Object.keys(ENDS).length}`+(e.length?' · '+e.map(k=>ENDS[k][0]).join(', '):'');}
+function boot(){
+ Object.assign(SEEN,store.get(SEEN_KEY,{}));
+ const d=readRun();
+ if(!d)return newGame();
+ saveOn=false;resetRun();
+ dialog("Fool's Gambit",[`Your run is saved at <b>Day ${d.G.day} · ${hm(d.G.t)}</b>, with ${d.G.cr} crowns.`,`<span class="mut">${esc(endsLine())}</span>`],
+  [{l:'Continue',pri:1,f:()=>continueRun(d)},{l:'New run',f:()=>dialog('Start over?',['Your saved run will be lost.'],[{l:'Start a new run',pri:1,f:newGame},{l:'Back',f:boot}])}]);
+}
 const hm=t=>String(Math.floor(t/60)).padStart(2,'0')+':'+String(Math.floor(t%60)).padStart(2,'0');
 const phase=t=>t<660?'Morning':t<840?'Noon':t<1080?'Afternoon':'Dusk';
 function hud(){
@@ -1554,7 +1606,7 @@ function mapDraw2D(){
 const TAU=Math.PI*2,SEEN={};
 function startMini(g,done){fxReset();g.coach=!SEEN[g.key];mini={st:'intro',g,done,t:0};scene=true;stick=null;$('#app').classList.add('mini');}
 function wrapText(s,x,y,mw,lh){const w=s.split(' ');let l='';for(const word of w){const t=l?l+' '+word:word;if(cx.measureText(t).width>mw&&l){cx.fillText(l,x,y);y+=lh;l=word;}else l=t;}if(l)cx.fillText(l,x,y);return y+lh;}
-function miniUpdate(dt){mini.t+=dt;fxUpdate(dt);if(mini.st==='play'){mini.g.update(dt);if(mini.g.over){mini.st='res';mini.t=0;SEEN[mini.g.key]=1;}}}
+function miniUpdate(dt){mini.t+=dt;fxUpdate(dt);if(mini.st==='play'){mini.g.update(dt);if(mini.g.over){mini.st='res';mini.t=0;SEEN[mini.g.key]=1;store.set(SEEN_KEY,SEEN);}}}
 function miniDraw(){
  const g=mini.g;
  if(mini.st==='intro')return introCard(g,mini.t);
@@ -2239,12 +2291,13 @@ const ENDS={
 };
 function ending(k){
  paused=true;scene=null;mini=null;$('#app').classList.remove('mini');const e=ENDS[k];const c=$('#dlgC');c.className='card end';
- c.innerHTML=`<h2>${esc(e[0])}</h2><p>${esc(e[1])}</p><p class="mut">Day ${G.day}, ${hm(G.t)} · ${G.cr} crowns · Renown ${G.renown} · Clues ${G.clues.length}/3</p><div class="ch"><button class="pri" id="again">Play again</button></div>`;
+ G.over=true;clearRun();const had=endsFound(),fresh=!had.includes(k);if(fresh)store.set(END_KEY,[...had,k]);
+ c.innerHTML=`<h2>${esc(e[0])}</h2><p>${esc(e[1])}</p><p class="mut">Day ${G.day}, ${hm(G.t)} · ${G.cr} crowns · Renown ${G.renown} · Clues ${G.clues.length}/3</p><p>${fresh?'<b>New ending!</b> ':''}<span class="mut">${esc(endsLine())}</span></p><div class="ch"><button class="pri" id="again">Play again</button></div>`;
  $('#dlg').hidden=false;$('#again').onclick=()=>{$('#dlg').hidden=true;newGame();};
 }
 
 const CLUES={stab:'The dead entrant was stabbed, not drunk.',steward:"The Chancellor's steward was at the jester's wagon before the ceremony.",club:'Your juggling club was weighted with lead, sold to the steward.'};
-$('#bJ').onclick=()=>{if(paused||scene)return;const s=G.sk;dialog('Journal',[`<b>${esc(objective())}</b>`,`<div class="sk"><div><b>${s.aim}</b>Aim</div><div><b>${s.lance}</b>Lance</div><div><b>${s.blade}</b>Blade</div><div><b>${s.charm}</b>Charm</div></div>`,`<h3>Clues ${G.clues.length}/3</h3>`+(G.clues.length?'<ul>'+G.clues.map(c=>`<li>${CLUES[c]}</li>`).join('')+'</ul>':'<span class="mut">None yet.</span>'),`<h3>Errands</h3>`+(Object.keys(QDEF).some(k=>Q[k].known||Q[k].got)?'<ul>'+Object.keys(QDEF).filter(k=>Q[k].known||Q[k].got).map(k=>{const q=Q[k];const st=q.done?(q.sold?'sold':q.eaten?'eaten':'done ✓'):q.got?(q.known?`have it, return to ${QDEF[k].giver}`:'found, owner unknown'):'searching';return`<li>${esc(QDEF[k].name)}: <span class="mut">${esc(st)}</span></li>`;}).join('')+'</ul>':'<span class="mut">Nobody has asked you for help yet.</span>'),`<h3>Rumors</h3>`+(G.rum.length?'<ul>'+G.rum.map(i=>`<li>${esc(RUMORS[i])}</li>`).join('')+'</ul>':'<span class="mut">Talk to gossips.</span>')],[{l:'Close',pri:1}]);};
+$('#bJ').onclick=()=>{if(paused||scene)return;const s=G.sk;dialog('Journal',[`<b>${esc(objective())}</b>`,`<div class="sk"><div><b>${s.aim}</b>Aim</div><div><b>${s.lance}</b>Lance</div><div><b>${s.blade}</b>Blade</div><div><b>${s.charm}</b>Charm</div></div>`,`<h3>Clues ${G.clues.length}/3</h3>`+(G.clues.length?'<ul>'+G.clues.map(c=>`<li>${CLUES[c]}</li>`).join('')+'</ul>':'<span class="mut">None yet.</span>'),`<h3>Errands</h3>`+(Object.keys(QDEF).some(k=>Q[k].known||Q[k].got)?'<ul>'+Object.keys(QDEF).filter(k=>Q[k].known||Q[k].got).map(k=>{const q=Q[k];const st=q.done?(q.sold?'sold':q.eaten?'eaten':'done ✓'):q.got?(q.known?`have it, return to ${QDEF[k].giver}`:'found, owner unknown'):'searching';return`<li>${esc(QDEF[k].name)}: <span class="mut">${esc(st)}</span></li>`;}).join('')+'</ul>':'<span class="mut">Nobody has asked you for help yet.</span>'),`<h3>Rumors</h3>`+(G.rum.length?'<ul>'+G.rum.map(i=>`<li>${esc(RUMORS[i])}</li>`).join('')+'</ul>':'<span class="mut">Talk to gossips.</span>'),`<h3>Endings</h3><span class="mut">${esc(endsLine())}</span>`,`<h3>How to play</h3><span class="mut">${HOWTO}</span>`],[{l:'Close',pri:1}]);};
 $('#bB').onclick=()=>{if(paused||scene)return;dialog('Bag',[`${G.cr} crowns · Entry papers: ${F.papers?'yes (Aldric of Hollin)':'none'}`+(Object.keys(QDEF).filter(k=>Q[k].got&&!Q[k].done).map(k=>' · '+QDEF[k].item).join(''))+(G.pie?' · Hearty pie':'')],[...G.owned.map(i=>({l:`${G.out===i?'Wearing: ':'Wear '}${OUTFITS[i].n} (${Math.round(OUTFITS[i].v*100)}%)`,dis:G.out===i,f:()=>{G.out=i;}})),{l:'Close',pri:1}]);};
 $('#bH').onclick=()=>{if(GU.some(g=>g.st==='chase'&&dist(g.x,g.y,P.x,P.y)<90))return toast('Too late, he\'s right on you! Break line of sight first.');if(inCrowd()){G.hidden=true;toast('You blend into the crowd. Moving breaks cover.');}};
 $('#bA').onclick=()=>{if(paused||scene||!near)return;stick=null;near.a();hud();};
@@ -2279,11 +2332,11 @@ function frame(now){
   if(toastT>0){toastT-=dt;if(toastT<=0)$('#toast').classList.remove('on');}
   if(scene&&mini){glc.style.visibility='hidden';if(!paused)miniUpdate(dt);miniDraw();}
   else{if(!paused)mapUpdate(dt);if(!scene){if(R3){glc.style.visibility='visible';render3D(dt);overlay();}else{glc.style.visibility='hidden';mapDraw2D();minimap();}}}
-  hudT-=dt;if(hudT<=0){hud();hudT=.25;}
+  hudT-=dt;if(hudT<=0){hud();hudT=.25;autoSave();}
  }catch(err){console.error(err);}
  requestAnimationFrame(frame);
 }
-resize();setup3D();newGame();requestAnimationFrame(frame);
+resize();setup3D();boot();requestAnimationFrame(frame);
 }
 </script>
 </body>
