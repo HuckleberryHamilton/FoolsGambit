@@ -55,6 +55,21 @@ button{font:inherit;color:inherit;cursor:pointer}
 .sk div{background:#32233b;border-radius:8px;padding:6px 2px;font-size:13px}
 .sk b{display:block;font-size:18px;color:var(--gold)}
 .end h2{font-size:30px}
+.end .epi{margin:4px 0 12px;padding-left:18px;color:#e6d7bd;font-size:15px}
+.end .epi li{margin:4px 0}
+.title{text-align:center;padding-top:26px!important}
+.title .kick{margin:0;color:var(--mut);font:700 13px 'Alegreya Sans',sans-serif;letter-spacing:2px;text-transform:uppercase}
+.title h1{margin:2px 0 4px;font:800 44px/1 'Alegreya SC',serif;color:#ffd276;text-shadow:0 3px 16px rgba(240,187,88,.25)}
+.title .tag{margin:0 0 6px;font-style:italic;color:#e6d7bd}
+.title .ch button{text-align:center!important}
+.title .rev{margin:12px 0 0;font-size:12px;color:var(--mut);opacity:.75}
+.gal{list-style:none;padding:0!important;margin:6px 0 0!important;display:grid;gap:6px}
+.gal li{background:#32233b;border-radius:10px;padding:8px 12px;text-align:left}
+.gal li.lock{opacity:.5;font-style:italic}
+.gal b{color:#ffd276;font-family:'Alegreya SC',serif}
+.hear .cred{font-size:20px;letter-spacing:3px;color:#e05b4f}
+.hear .cred i{font-style:normal;color:#5a4563}
+.hear .claim{display:block;font-size:17px;border-left:3px solid #c9a24a;padding:6px 0 6px 12px;background:rgba(0,0,0,.14);border-radius:0 10px 10px 0}
 
 :root{--bg:#100d18;--pan:#20182a;--pan2:#30223c;--ink:#f3e8d2;--mut:#b8a88f;--gold:#f0bb58;--red:#e05b4f;--grn:#7bc783}
 body{background:radial-gradient(ellipse at 50% 42%,#241a2d 0%,#100d18 72%)}
@@ -175,7 +190,7 @@ const BLD=[
  {x:247,y:365,w:46,h:32},{x:670,y:538,w:40,h:26},{x:505,y:363,w:50,h:3,low:1,ch:.7},{x:505,y:414,w:50,h:3,low:1,ch:.7},{x:503,y:365,w:3,h:50,low:1,ch:.7},{x:554,y:365,w:3,h:50,low:1,ch:.7},{x:300,y:503,w:60,h:5},{x:300,y:508,w:60,h:27,low:1,ch:.7},
  {x:85,y:590,w:30,h:40},{x:38,y:663,w:24,h:34},{x:38,y:763,w:24,h:34},{x:148,y:803,w:24,h:34},
  {x:624,y:648,w:32,h:28,low:1,ch:.85},{x:724,y:726,w:32,h:28,low:1,ch:.85},
- {x:44,y:264,w:32,h:32},{x:164,y:264,w:32,h:32},{x:24,y:104,w:32,h:32},{x:184,y:164,w:32,h:32},
+ {x:139,y:89,w:22,h:14,low:1,ch:.85},{x:44,y:264,w:32,h:32},{x:164,y:264,w:32,h:32},{x:24,y:104,w:32,h:32},{x:184,y:164,w:32,h:32},
  {x:100,y:982,w:26,h:16,low:1},
  ...MKB.map(([x,z],i)=>({x:x*10-4,y:z*10-4,w:8,h:8,low:1,ch:i%2?.9:.7})),...TVB.map(([x,z])=>({x:x*10-4,y:z*10-4,w:8,h:8,low:1,ch:1})),
  ...HAY.map(([x,z])=>({x:x*10-6.5,y:z*10-4,w:13,h:8,low:1,ch:.8})),...ALB.map(([x,z,w,h,d])=>({x:x*10-w*5,y:z*10-d*5,w:w*10,h:d*10,low:h<1?1:0,ch:h<=1.05?h:undefined})),
@@ -203,7 +218,8 @@ const RUMORS=[
  'The Duchess adores a good juggler. Her herald watches the Midway shows.',
  'The armorer wants a hundred crowns for a tourney harness. Robbery!',
  "A cloak hides a face. A merchant's coat gets you past the nobles' ropes.",
- 'The Lists open at noon on the third day. Bring papers and steel.',
+ 'The Lists open at 11:00 on the third day. Bring papers and steel.',
+ 'The Chancellor\'s steward takes luncheon with his master every afternoon. Leaves his desk in the pavilion unguarded, the fool.',
  'A tourney entrant died in the back alley. Drink, they say. Hm.',
  "Captain Brannock is honest. Stubborn, but honest. Don't greet him in motley.",
  'Bandits work the back alley. Mind your purse.',
@@ -220,8 +236,10 @@ const RUMORS=[
 const PSPD=65,START=[410,1165];
 const CAMB=[[36,123.5,46,128.5],[66,49.6,78,53.6],[69,7,75,13],[62,3.6,74,4.4],[37.5,1.1,42.5,4.1],[30,51.3,36,51.7],[68,85,76,88]];
 
+const S={get(k,d){try{const v=localStorage.getItem('foolsgambit_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{if(v==null)localStorage.removeItem('foolsgambit_'+k);else localStorage.setItem('foolsgambit_'+k,JSON.stringify(v))}catch(e){}}};
+const REV='rev 2';
 let G,F,P,GU,thief,scene=null,paused=false,TR={},mini=null,Q={},PLAYS={},bark=null,barkCD=2;
-function newGame(){
+function newGame(quiet){
  G={day:1,t:480,cr:3,heat:0,out:0,owned:[0],renown:5,sk:{aim:0,lance:0,blade:0,charm:0},rum:[],clues:[],evT:rnd(55,80),hidden:false,listsMsg:false,bxp:0,favor:0,sneakLock:false,moveMode:'walk',kidFree:false,pie:0};
  F={};TR={};PLAYS={};bark=null;Q=mkQuests();placeMaud();{const gs=NPCS.find(n=>n.id==='it_goose');gs.x=200;gs.y=800;gs.a=0;}
  P={x:START[0],y:START[1],h:-Math.PI/2,walk:0,mv:0,z:0,vz:0,act:null};
@@ -232,9 +250,11 @@ function newGame(){
  thief=null;scene=null;paused=false;mini=null;camH=P.h;
  $('#app').classList.remove('mini');
  hud();
+ if(quiet){paused=true;return;}
+ S.set('save',null);
  dialog('The Opening Ceremony',[
   'The crowd roared. Your clubs flew high, and one of them, too heavy and strangely balanced, struck the king.',
-  'Now the guards want the jester. The only road back is the festival tournament: win, and be knighted a lord of the land.',
+  'Now the guards want the jester. There are two roads back: win the festival tournament and be knighted a lord of the land, or find out who weighted that club and put the guilty party on trial.',
   '<span class="mut">One-hand thumb-stick: small pull = Sneak, mid pull = Walk, wide pull = Sprint, loop your thumb to toggle Sneak Lock. Keyboard: WASD, Shift sprint, Alt sneak, F/Space interact, Q/E peek. Push into anything waist-high to climb onto it, or sprint into it to vault over. Guards wear dark steel with red-and-gold trim; their sight cones stop at walls. Pay an urchin a crown to pester one. Townsfolk have lost things; the journal tracks errands.</span>'
  ],[{l:'Run',pri:1,f:()=>toast('A gossip in the Midway might know where to find entry papers.')}]);
 }
@@ -301,6 +321,7 @@ const LOOK={
  joey:{body:'#b5562e',arms:'#b5562e',legs:['#4d3f32','#4d3f32'],skin:'#e8c4a0',hat:'none',hair:'#c27a3a',cheeks:1},
  ans:{body:'#5a4630',arms:'#5a4630',legs:['#3a2e22','#3a2e22'],skin:'#d6a284',hat:'hood',hatc:'#5a4630',cloak:'#5a4630'},
  hilde:{body:'#8a6a48',arms:'#c9bfa9',legs:['#000','#000'],skin:'#d9b896',hat:'kerchief',hatc:'#3b6e4c',gown:'#6b5232',cheeks:1},
+ stew:{body:'#24372d',arms:'#2c4436',legs:['#000','#000'],skin:'#dcc0a2',hat:'cap',hatc:'#15201a',plume:'#c9a24a',gown:'#1e2f26'},
  drunk:{body:'#664c32',arms:'#664c32',legs:['#3b2e22','#3b2e22'],skin:'#db9a84',hat:'cap',hatc:'#4d3b2e'}
 };
 const NPCS=[
@@ -333,6 +354,8 @@ const NPCS=[
  {id:'it_beads',x:735,y:1255,n:'A string of beads',c:'#ffd36b',g:'*',l:'Pick up the beads',a:()=>pickUp('beads'),item:'beads',w:()=>!Q.beads.got},
  {id:'it_goose',x:200,y:800,n:'Runaway goose',c:'#f4efe4',g:'g',l:'Grab the goose',a:()=>pickUp('goose'),item:'goose',w:()=>!Q.goose.got},
  {id:'it_stone',x:125,y:1150,n:'A grey stone',c:'#ffd36b',g:'*',l:'Pick up the stone',a:()=>pickUp('stone'),item:'stone',w:()=>!Q.stone.got},
+ {id:'stew',x:178,y:112,n:"The Chancellor's steward",c:'#3d6b52',g:'S',l:'Talk to the steward',a:steward,w:()=>!stewAway(),look:'stew',f:Math.PI},
+ {id:'desk',x:150,y:96,n:"Steward's desk",c:'#a9874f',g:'d',l:'Search the desk',a:stewDesk,w:()=>!G.clues.includes('ledger')},
  {id:'gate',x:400,y:222,n:'Lists gate',c:'#e2a838',g:'!',l:'Enter the Lists',a:enterLists,w:()=>G.day===3}
 ];
 const avail=n=>!n.w||n.w();
@@ -421,7 +444,20 @@ function gossip(k){
  if(!left.length)return dialog(k===3?'Drunk':'Gossip',['"Nothing new, friend. Come back tomorrow."']);
  const i=pick(left);G.rum.push(i);dialog(k===3?'Drunk':'Gossip',['"'+RUMORS[i]+'"']);
 }
-function addClue(c){if(!G.clues.includes(c)){G.clues.push(c);toast(`Clue found (${G.clues.length}/3). Check your journal.`);}}
+function addClue(c){if(!G.clues.includes(c)){G.clues.push(c);const n=G.clues.length;toast(n===3?'Evidence found (3). That is enough to make a case.':`Evidence found (${n}). Check your journal.`);}}
+const stewAway=()=>G.t>=840&&G.t<1080;
+function steward(){
+ if(G.out===0){G.heat=Math.min(100,G.heat+30);GU.forEach(g=>{if(dist(g.x,g.y,P.x,P.y)<260&&g.st==='patrol')g.sus=Math.max(g.sus,.8);});return dialog("The Chancellor's steward",['He goes white, then red. "You! GUARDS! The fool is in the pavilion!"','<span class="mut">Heat +30</span>']);}
+ const n=G.clues.length;
+ if(F.heard==='won')return dialog("The Chancellor's steward",['He is packing a trunk very quickly and will not meet your eye.']);
+ if(n>=3)return dialog("The Chancellor's steward",['He looks at your face a moment too long. "Have we met?" His quill hand is shaking.','<span class="mut">He knows somebody is asking questions.</span>']);
+ dialog("The Chancellor's steward",[pick(['"Petitions go through me, and I am not taking petitions."','"His lordship takes luncheon at two, and I take it with him. Until then I am <i>extremely</i> busy."','"If you have seen that wretched jester, the reward is ten crowns. Fifteen if he is damaged."'])],[{l:'Ask about the king',f:()=>dialog("The Chancellor's steward",['"A tragic accident. A clumsy fool, a heavy club. The Chancellor has graciously agreed to run the realm until His Majesty is well. Or for as long as it takes."'])},{l:'Leave',pri:1}]);
+}
+function stewDesk(){
+ if(!stewAway())return dialog("Steward's desk",['Ledgers, sealing wax and a very sharp letter-knife. The steward is standing right beside it, glaring at you.','<span class="mut">He takes luncheon with the Chancellor in the afternoon (14:00 to 18:00).</span>']);
+ spend(15);addClue('ledger');
+ dialog("Steward's desk",['The steward is away at luncheon. Under the household accounts you find a loose page in his hand, sealed with the Chancellor\'s signet:','<i>"Aldric of Hollin: matter settled before the Lists. Twenty crowns to the knife. Lead weights from Tanner\'s Row: forty."</i>','The dead squire and your clubs, on one page, paid from one purse.'],[{l:'Take the page',pri:1}]);
+}
 function body(){
  spend(10);F.papers=true;G.cr+=5;addClue('stab');
  dialog('A Dead Entrant',['A man in a squire\'s tabard lies behind the tents. Not drunk: there is a knife wound under his ribs.','His satchel holds tournament entry papers for "Aldric of Hollin" and 5 crowns.','Now you have a name. You need armor to match it.'],[{l:'Take the papers',pri:1}]);
@@ -468,10 +504,57 @@ function brannock(){
  if(G.out===0){G.heat=Math.min(100,G.heat+60);GU.forEach(g=>{if(dist(g.x,g.y,P.x,P.y)<300){g.st='chase';g.lost=0;}});return toast('"THE FOOL! Seize him!" Run!');}
  if(G.out===1)return dialog('Capt. Brannock',[pick(['"Hood down or move along."','"I\'ve seen that walk before. Move along before I place it."'])]);
  const n=G.clues.length;
- if(n>=3)return dialog('Capt. Brannock',['"You claim the king\'s injury was no accident?"'],[{l:'Present the evidence',pri:1,f:()=>ending('plot')},{l:'Not yet'}]);
- dialog('Capt. Brannock',[`"Accusations need proof, sir." <span class="mut">(Clues ${n}/3)</span>`],[{l:'Ask about the investigation',f:()=>dialog('Capt. Brannock',[n===0?'"The jester\'s clubs struck the king. The jester fled. Seems simple, doesn\'t it?" He doesn\'t look convinced.':n===1?'"A dead entrant AND a hurt king in one festival. I don\'t like coincidences."':'"Bring me one more thing I can put before the council. Something solid."'])},{l:'Ask about the guards',f:()=>dialog('Capt. Brannock',['"Six patrols. They walk set routes and they\'re bored. A bored man talks to anyone who\'ll talk back."'])},{l:'Good day',pri:1}]);
+ if(n>=3&&F.heard==='lost'&&n<=(F.heardN||0))return dialog('Capt. Brannock',['"You had your hearing, and he ate you alive. Bring me something new, or don\'t come back."',`<span class="mut">Find more evidence to try again (${n}/5 found).</span>`]);
+ if(n>=3)return dialog('Capt. Brannock',['"You claim the king\'s injury was no accident?" He studies what you have. "Then we put it to the Chancellor himself. He is in my guardroom now. Let him answer you to your face."','<span class="mut">A hearing: answer each of the Chancellor\'s claims with the right piece of evidence. Each wrong answer costs you credibility. Lose all three and he walks free. To make it stick, you will need something that ties the Chancellor himself to the plot.</span>'],[{l:'Face the Chancellor',pri:1,f:hearing},{l:'Not yet'}]);
+ dialog('Capt. Brannock',[`"Accusations need proof, sir." <span class="mut">(Evidence ${n}/3 to make a case)</span>`],[{l:'Ask about the investigation',f:()=>dialog('Capt. Brannock',[n===0?'"The jester\'s clubs struck the king. The jester fled. Seems simple, doesn\'t it?" He doesn\'t look convinced.':n===1?'"A dead entrant AND a hurt king in one festival. I don\'t like coincidences."':'"Bring me one more thing I can put before the council. Something solid."'])},{l:'Ask about the guards',f:()=>dialog('Capt. Brannock',['"Six patrols. They walk set routes and they\'re bored. A bored man talks to anyone who\'ll talk back."'])},{l:'Good day',pri:1}]);
 }
 
+
+/* ================= the hearing: a battle of wits with the Chancellor ================= */
+const CLAB={club:'The lead in the club',steward:'The steward at the wagon',stab:'The knife wound',ledger:"The steward's ledger page",letters:'The letters that stopped'};
+const CLAIMS=[
+ {q:'"The fool\'s club struck the king, thrown by the fool\'s own hand. Captain, why am I here?"',ok:['club'],
+  win:'You lay the club on the table and Brannock lifts it: far too heavy. Lead, poured into the grip. "Clubs are not born heavy, my lord."',
+  lose:'"Fascinating," the Chancellor says, "and entirely beside the point. The fool threw the club."'},
+ {q:'"Lead? Then the fool weighted it himself, for a cheap laugh. Not one of my people went near his wagon."',ok:['steward'],
+  win:'"Your steward did. Seen fiddling with the clubs before the ceremony, and there are witnesses." The Chancellor\'s smile goes thin.',
+  lose:'"Is that what passes for evidence in the Midway?" He sounds bored, and Brannock starts to look it.'},
+ {q:'"My steward goes where he pleases on my business. And what of that wretched squire in the alley? Drink took him. A sad, separate matter."',ok:['stab'],
+  win:'"Ale doesn\'t leave a knife wound under the ribs." Brannock\'s jaw tightens. He knew about the wound. Now he knows someone else does.',
+  lose:'"Tragic, yes. Relevant, no." The Chancellor brushes something off his sleeve. It may have been you.'},
+ {q:'"A dead squire. A heavy club. Gossip from drunks and a jester in a borrowed coat. Not one thread of it leads to me."',ok:['ledger','letters'],
+  win:'',lose:'"As I thought. Nothing." He glances at the door. Brannock does not move to open it, yet.'}
+];
+let HR=null;
+const hearts=()=>'<span class="cred">'+'♥'.repeat(HR.cred)+'<i>'+'♥'.repeat(3-HR.cred)+'</i></span>';
+function hearing(){spend(30);HR={i:0,cred:3,pts:0,miss:0,jest:false,jestUsed:false,used:null};hearRound();}
+function hearRound(){
+ const C=CLAIMS[HR.i],ch=G.clues.map(k=>({l:CLAB[k],f:()=>hearAnswer(k)}));
+ if(!HR.jestUsed)ch.push({l:'Turn it into a joke (a gamble)',f:()=>hearAnswer('jest')});
+ dialog('The Chancellor',[`<span class="mut">Claim ${HR.i+1} of 4 · Your credibility</span> ${hearts()}`,`<span class="claim">${C.q}</span>`,'<span class="mut">Answer with your evidence.</span>'],ch);
+ $('#dlgC').classList.add('hear');
+}
+function hearAnswer(k){
+ const C=CLAIMS[HR.i];let ok=false,txt='';
+ if(k==='jest'){HR.jestUsed=true;const p=clamp(.3+.12*G.sk.charm+G.renown/250,.3,.8);ok=Math.random()<p;
+  txt=ok?'You do the Chancellor\'s voice. Badly. Brannock snorts into his ale, and suddenly His Lordship looks a little ridiculous. It isn\'t proof, but it lands.':'You try a joke about the Chancellor\'s hat. Nobody laughs. The silence goes on for a very long time.';if(ok)HR.jest=true;}
+ else{ok=C.ok.includes(k);
+  if(ok&&HR.i===3)txt=k==='ledger'?'You unfold the steward\'s page and lay it under the lamp. Twenty crowns to the knife. Forty for lead. Sealed with the Chancellor\'s own signet. Brannock reads it twice, then puts his hand on his sword.':'"Your cousin wrote to your steward every day of the festival. The letters stopped the morning the king was hurt. Why would they stop, my lord, unless the work was done?" It is not proof. But the Chancellor hesitates, and Brannock sees it.';
+  else txt=ok?C.win:C.lose;
+  if(ok&&HR.i===3)HR.used=k;}
+ if(ok)HR.pts++;else{HR.cred--;HR.miss++;}
+ const end=HR.cred<=0||(ok&&HR.i===3),next=ok?'Next claim':'Try again';
+ dialog('The Chancellor',[`${ok?'<b>A hit.</b>':'<b>That one missed.</b> He presses the same point.'} ${hearts()}`,txt],[{l:end?'Await the verdict':next,pri:1,f:()=>{if(end)hearVerdict();else{if(ok)HR.i++;hearRound();}}}]);
+ $('#dlgC').classList.add('hear');
+}
+function hearVerdict(){
+ const won=HR.pts>=4&&HR.cred>0;
+ if(won){F.heard='won';
+  const flawless=HR.pts===4&&!HR.miss&&!HR.jest&&HR.used==='ledger'&&G.clues.length>=5;
+  return dialog('Capt. Brannock',['"My lord Chancellor, you will come with me." Two guards step in front of the door. For the first time all festival, nobody is looking at the jester.'],[{l:'Watch him go',pri:1,f:()=>ending(flawless?'gambit':'plot')}]);}
+ F.heard='lost';F.heardN=G.clues.length;G.heat=Math.min(100,G.heat+45);
+ dialog('The Hearing Collapses',['The Chancellor rises, smooths his robes and smiles at you like a man choosing a cell. "Captain, I trust you will find this <i>entertainer</i> before the day is out."','Brannock walks you to the door. "Run, fool," he mutters. "Come back with something he can\'t talk his way around."','<span class="mut">Heat +45 · Find new evidence to try again</span>'],[{l:'Run',pri:1}]);
+}
 
 /* ================= micro quests: lost & found ================= */
 const QDEF={
@@ -501,7 +584,7 @@ function questTalk(id){
   if(!q.known){q.known=true;return dialog('Lady Rosamund',['"My ring! Silver, a rose inside the band. I was walking past that ghastly Guard Post when it simply slipped off."','"My husband is the Chancellor\'s cousin and he will make a scene. Find it and I shall be <i>most</i> grateful."'],[{l:'I\'ll look',pri:1},{l:'Why near the Guard Post?',f:()=>dialog('Lady Rosamund',['"I was… delivering a letter for my husband. To the steward. Why does everyone ask that?"','<span class="mut">Interesting.</span>'])}]);}
   if(!q.got)return dialog('Lady Rosamund',['"Well? It was near the Guard Post. Mind the soldiers, they have no manners."']);
   return dialog('Lady Rosamund',['Her eyes lock on the ring in your hand. "You found it!"','<span class="mut">The armorer would pay 30 crowns for it… but rings get recognised.</span>'],[
-   {l:'Return it (+Renown, small reward)',pri:1,f:()=>{give();G.cr+=6;G.renown+=8;if(G.heat>0)G.heat=Math.max(0,G.heat-10);dialog('Lady Rosamund',['"Six crowns, and my undying gossip in your favour." She lowers her voice. "My husband\'s letters to the steward stopped the day the king was hurt. Make of that what you will."','<span class="mut">+6 crowns · Renown +8 · Heat −10</span>']);}},
+   {l:'Return it (+Renown, small reward)',pri:1,f:()=>{give();G.cr+=6;G.renown+=8;if(G.heat>0)G.heat=Math.max(0,G.heat-10);dialog('Lady Rosamund',['"Six crowns, and my undying gossip in your favour." She lowers her voice. "My husband\'s letters to the steward stopped the day the king was hurt. Make of that what you will."','<span class="mut">+6 crowns · Renown +8 · Heat −10</span>']);addClue('letters');}},
    {l:'"Sorry, still looking" (keep it)',f:()=>{q.kept=true;toast('You pocket the ring. The armorer buys jewellery…');}}]);
  }
  if(id==='apple'){
@@ -557,6 +640,7 @@ const BARKS={
  wren:['"Mind your purse, fool."','"Guards walk in circles. So should you."','"Everything has a price. Even favours."'],
  baron:['"More wine! The Chancellor is paying."','"Regency by winter, mark me…"'],
  duch:['"Dreadfully dull this year."','"Where are my entertainers?"'],
+ stew:['"Ledgers, ledgers, ledgers."','"His lordship takes luncheon at two. Sharp."','"Has anyone seen that jester? No? Good. Keep it that way."'],
  bran:['"Eyes open, lads. The fool is still loose."','"Something stinks about this whole affair."'],
  arm:['"Steel\'s honest. People ain\'t."','"Hundred crowns, not a copper less."'],
  gos1:['"Did you hear—?"','"Psst. Over here."'],gos2:['"You\'ll never believe it…"'],gos3:['"Hic. I know things. Things!"'],
@@ -725,7 +809,18 @@ function randomEvent(){
 }
 function night(){
  G.day++;G.t=480;G.heat*=.5;P.x=START[0];P.y=START[1];P.z=0;P.act=null;P.h=-Math.PI/2;camH=P.h;G.hidden=false;GU.forEach(g=>{g.st='return';g.sus=0;g.hold=0;g.kid=false;});thief=null;
- dialog('Night falls',[`You sleep in the hayloft. The guards' memory fades a little.`,G.day===3?'<b>Today the Lists open at 11:00 and close at 14:00.</b> You need entry papers and tourney armor.':`Day ${G.day} of 3. The tournament opens at noon on day 3.`],[{l:'Wake',pri:1}]);
+ dialog('Night falls',[`You sleep in the hayloft. The guards' memory fades a little.`,G.day===3?'<b>Today the Lists open at 11:00 and close at 14:00.</b> You need entry papers and tourney armor.':`Day ${G.day} of 3. The Lists open at 11:00 on day 3.`],[{l:'Wake',pri:1}]);
+ saveGame();
+}
+function saveGame(){const g={...G};delete g.vs;delete g.vsS;g.hidden=false;const gs=NPCS.find(n=>n.id==='it_goose');S.set('save',{v:2,G:g,F,Q,PLAYS,goose:[gs.x,gs.y]});}
+function loadGame(){
+ const d=S.get('save',null);if(!d||d.v!==2)return false;
+ newGame(true);
+ Object.assign(G,d.G);F=d.F||{};Q=Object.assign(mkQuests(),d.Q||{});PLAYS=d.PLAYS||{};
+ const gs=NPCS.find(n=>n.id==='it_goose');if(d.goose){gs.x=d.goose[0];gs.y=d.goose[1];}
+ placeMaud();P.x=START[0];P.y=START[1];P.h=-Math.PI/2;camH=P.h;G.evT=rnd(55,80);hud();
+ dialog(`Day ${G.day} dawns`,['You wake in the hayloft with straw in your bells.',G.day===3?'<b>Today the Lists open at 11:00 and close at 14:00.</b>':`Day ${G.day} of 3. The Lists open at 11:00 on day 3.`,`<span class="mut">${G.cr} crowns · Evidence ${G.clues.length}/5</span>`],[{l:'Wake',pri:1}]);
+ return true;
 }
 function listsClosed(){F.tourney='missed';dialog('The Lists Close',['The heralds bar the gates. The tournament goes on without you.'],[{l:'Continue',pri:1,f:()=>ending(F.duchDone?'duch':'outlaw')}]);}
 function objective(){
@@ -1194,7 +1289,7 @@ function buildWorld(){
  g.m=M4.I();g.box(12,3.6,4,'#c9ba99',0,72,0,51.6);for(let x=66.2;x<78;x+=1.8)g.box(.18,3.6,.1,'#3d2616',0,x,0,53.62);g.box(12,.18,.1,'#3d2616',0,72,1.8,53.62);
  g.quad([65.6,3.6,49.3],[78.4,3.6,49.3],[78.4,5.6,51.6],[65.6,5.6,51.6],'#6e3024',0,[72,3,51.6]);g.quad([65.6,3.6,53.9],[78.4,3.6,53.9],[78.4,5.6,51.6],[65.6,5.6,51.6],'#7d3c2a',0,[72,3,51.6]);for(const x of[66,78])g.tri([x,3.6,49.6],[x,3.6,53.6],[x,5.6,51.6],'#c9ba99',0,[72,3,51.6]);
  for(const x of[68,72,76])g.box(.8,.8,.06,'#e8b85a',.65,x,1.6,53.7);g.box(1.2,2.2,.08,'#301c15',0,74,0,53.68);g.at(76.5,2.6,54.3);g.box(1,.7,.06,'#9e342d',0,0,0,0);
- tableAt(g,72,61.4);tableAt(g,64,66);tableAt(g,74,74);TVB.forEach(([x,z])=>{g.at(x,0,z);g.cyl(.4,.4,1,7,'#664829',0,0,0,0);});
+ tableAt(g,72,61.4);tableAt(g,15,9.6,2.2);g.box(.7,.1,.5,'#e9ddc2',0,14.6,.97,9.6);g.box(.5,.06,.4,'#7a2b2b',0,15.5,.97,9.5);g.at(15.8,.97,9.8);g.cyl(.06,.06,.25,6,'#efe2c0',0,0,0,0);tableAt(g,64,66);tableAt(g,74,74);TVB.forEach(([x,z])=>{g.at(x,0,z);g.cyl(.4,.4,1,7,'#664829',0,0,0,0);});
  g.m=M4.I();g.box(8,3,3,'#664829',0,72,0,86.5);g.quad([67.6,3,84.8],[76.4,3,84.8],[76.4,4.4,86.5],[67.6,4.4,86.5],'#4d321c',0,[72,2,86.5]);g.quad([67.6,3,88.2],[76.4,3,88.2],[76.4,4.4,86.5],[67.6,4.4,86.5],'#4d321c',0,[72,2,86.5]);
  for(const[x,z]of[[62,52],[62,70],[78,66],[63,86]])lantern(g,x,z,3.2);
  // Training yard
@@ -2230,21 +2325,56 @@ function tEnd(place){
 }
 
 const ENDS={
- plot:['The Plot Exposed','Brannock reads your evidence and moves against the Chancellor. You rise Sir Jester.'],
- champ:['Champion of the Festival','Sir Gareth yields in the dust. You are knighted lord of the realm.'],
- crook:['The Crooked Crown','You win with crooked help—and owe Wren every season.'],
- duch:["The Duchess's Pardon","The Duchess pleads for you and claims your service as her spy."],
- people:["The People's Fool",'The crowd chants for your pardon until the gates open.'],
- outlaw:['Outlaw','You slip into the dark treeline as the festival lanterns fade.']
+ gambit:["The Fool's Gambit",'You lay every piece on the table, one after another, until the Chancellor has nowhere left to stand. The king wakes with a lump and a grudge, has his Chancellor chained in his own wine cellar, and names you Royal Fool and Master of Whispers: the one person at court allowed to tell him he is wrong.'],
+ plot:['The Plot Exposed','Brannock marches the Chancellor out of his own guardroom. By the time the king is well enough to sit up, the realm has a new Chancellor and a new knight. Sir Jester. The armorer has to make you a helmet with room for the bells.'],
+ champ:['Champion of the Festival','Sir Gareth yields in the dust, and the crowd that wanted your head chants your name instead. The king knights you lord of the realm. Nobody ever does find out who weighted the club.'],
+ crook:['The Crooked Crown','You win the Lists, and the crowd never knows a squire was paid to stumble. You are a lord now. You are also, every season, for the rest of your life, owed to Wren.'],
+ duch:["The Duchess's Pardon","The Duchess pleads for you before the council, prettily and at length. You keep your head. In exchange, she keeps you: her fool by day, her spy by night, and her property in all but name."],
+ people:["The People's Fool",'For three days the whole festival has watched a jester in bells outrun the guard, win their coin and make them laugh. Now they chant for your pardon until the gates open, and nobody dares close them again.'],
+ outlaw:['Outlaw','You slip into the dark treeline as the festival lanterns fade behind you. Somewhere back there, the man who weighted your club is drinking the king\'s wine. One day you will come back for him.']
 };
+const EORDER=['gambit','plot','champ','crook','duch','people','outlaw'];
+function epilogue(k){
+ const o=[];
+ if(Q.apple.eaten)o.push('Joey never forgives you for the apple. He grows up to join the guard, and he remembers faces.');
+ else if(Q.apple.done)o.push('Joey runs the urchin gang by spring. He keeps the apple stick for luck.');
+ if(Q.goose.done)o.push('Biddy the goose takes first prize at the county fair. Goodwife Hilde credits "a quiet fool".');
+ if(Q.ring.sold)o.push('Somewhere, a silver ring with a rose inside the band is melted down into buttons.');
+ else if(Q.ring.done)o.push('Lady Rosamund dines out on the story of her ring for a decade, and tells it better every time.');
+ if(Q.beads.sold)o.push('Brother Anselm buys new prayer beads. He counts them twice a day now.');
+ else if(Q.beads.done)o.push('Brother Anselm prays for you every vespers, whether you need it or not.');
+ if(F.cedWin)o.push('Cedric Vane takes up the lute. Nobody asks him to.');
+ else if(F.cedLost)o.push('Cedric Vane tells everyone he beat a jester. He leaves out how close it was.');
+ if(F.maud2)o.push('Old Maud wins the archery at next year\'s fair, aged seventy-three, and blames the wind for her one miss.');
+ if(F.pip)o.push('Squire Pip rides in the Lists the following summer. He ducks.');
+ if(F.rig&&k!=='crook')o.push('Wren\'s people collect on the favour at the worst possible moment.');
+ else if(F.debt&&!F.rig)o.push('Wren keeps a lockpick with your name scratched on the handle.');
+ if(Q.stone.done)o.push('The armorer\'s blades have never been sharper. He still won\'t let you juggle near them.');
+ if(!o.length)o.push('Nobody at the festival will remember your name. Some of them will remember your hat.');
+ return o.slice(0,4);
+}
 function ending(k){
  paused=true;scene=null;mini=null;$('#app').classList.remove('mini');const e=ENDS[k];const c=$('#dlgC');c.className='card end';
- c.innerHTML=`<h2>${esc(e[0])}</h2><p>${esc(e[1])}</p><p class="mut">Day ${G.day}, ${hm(G.t)} · ${G.cr} crowns · Renown ${G.renown} · Clues ${G.clues.length}/3</p><div class="ch"><button class="pri" id="again">Play again</button></div>`;
- $('#dlg').hidden=false;$('#again').onclick=()=>{$('#dlg').hidden=true;newGame();};
+ const got=S.get('ends',[]),fresh=!got.includes(k);if(fresh){got.push(k);S.set('ends',got);}S.set('save',null);
+ c.innerHTML=`<p class="mut" style="margin:0">${fresh?'New ending':'Ending'} · ${EORDER.indexOf(k)+1} of ${EORDER.length}</p><h2>${esc(e[0])}</h2><p>${esc(e[1])}</p><h3>What became of them</h3><ul class="epi">${epilogue(k).map(l=>`<li>${esc(l)}</li>`).join('')}</ul><p class="mut">Day ${G.day}, ${hm(G.t)} · ${G.cr} crowns · Renown ${G.renown} · Evidence ${G.clues.length}/5 · Endings found ${got.length}/${EORDER.length}</p><div class="ch"><button class="pri" id="again">Play again</button><button id="egal">All endings</button></div>`;
+ $('#dlg').hidden=false;$('#again').onclick=()=>{$('#dlg').hidden=true;newGame();};$('#egal').onclick=()=>gallery(()=>ending(k));
+}
+function gallery(back){
+ const got=S.get('ends',[]),c=$('#dlgC');c.className='card';paused=true;
+ c.innerHTML=`<div class="who"><h2>Endings found ${got.length}/${EORDER.length}</h2></div><ul class="gal">${EORDER.map(k=>got.includes(k)?`<li><b>${esc(ENDS[k][0])}</b></li>`:'<li class="lock">Not found yet</li>').join('')}</ul><div class="ch"><button class="pri" id="gback">Back</button></div>`;
+ $('#dlg').hidden=false;$('#gback').onclick=()=>{$('#dlg').hidden=true;back();};
+}
+function title(){
+ const sv=S.get('save',null),got=S.get('ends',[]),c=$('#dlgC');paused=true;c.className='card title';
+ c.innerHTML=`<p class="kick">A festival in three days</p><h1>Fool's Gambit</h1><p class="tag">One bad throw. Three days to fix it.</p><div class="ch">${sv&&sv.v===2?`<button class="pri" id="tcont">Continue: day ${sv.G.day}, morning</button><button id="tnew">New game</button>`:'<button class="pri" id="tnew">New game</button>'}<button id="tgal">Endings found ${got.length}/${EORDER.length}</button></div><p class="rev">${REV}</p>`;
+ $('#dlg').hidden=false;
+ const tc=$('#tcont');if(tc)tc.onclick=()=>{$('#dlg').hidden=true;if(!loadGame())title();};
+ $('#tnew').onclick=()=>{$('#dlg').hidden=true;newGame();};
+ $('#tgal').onclick=()=>gallery(title);
 }
 
-const CLUES={stab:'The dead entrant was stabbed, not drunk.',steward:"The Chancellor's steward was at the jester's wagon before the ceremony.",club:'Your juggling club was weighted with lead, sold to the steward.'};
-$('#bJ').onclick=()=>{if(paused||scene)return;const s=G.sk;dialog('Journal',[`<b>${esc(objective())}</b>`,`<div class="sk"><div><b>${s.aim}</b>Aim</div><div><b>${s.lance}</b>Lance</div><div><b>${s.blade}</b>Blade</div><div><b>${s.charm}</b>Charm</div></div>`,`<h3>Clues ${G.clues.length}/3</h3>`+(G.clues.length?'<ul>'+G.clues.map(c=>`<li>${CLUES[c]}</li>`).join('')+'</ul>':'<span class="mut">None yet.</span>'),`<h3>Errands</h3>`+(Object.keys(QDEF).some(k=>Q[k].known||Q[k].got)?'<ul>'+Object.keys(QDEF).filter(k=>Q[k].known||Q[k].got).map(k=>{const q=Q[k];const st=q.done?(q.sold?'sold':q.eaten?'eaten':'done ✓'):q.got?(q.known?`have it, return to ${QDEF[k].giver}`:'found, owner unknown'):'searching';return`<li>${esc(QDEF[k].name)}: <span class="mut">${esc(st)}</span></li>`;}).join('')+'</ul>':'<span class="mut">Nobody has asked you for help yet.</span>'),`<h3>Rumors</h3>`+(G.rum.length?'<ul>'+G.rum.map(i=>`<li>${esc(RUMORS[i])}</li>`).join('')+'</ul>':'<span class="mut">Talk to gossips.</span>')],[{l:'Close',pri:1}]);};
+const CLUES={stab:'The dead entrant was stabbed, not drunk.',steward:"The Chancellor's steward was at the jester's wagon before the ceremony.",club:'Your juggling club was weighted with lead, sold to the steward.',letters:"Lady Rosamund's husband wrote to the steward every day, until the morning the king was hurt.",ledger:"A page from the steward's desk, under the Chancellor's seal: money for a knife and for lead weights."};
+$('#bJ').onclick=()=>{if(paused||scene)return;const s=G.sk;dialog('Journal',[`<b>${esc(objective())}</b>`,`<div class="sk"><div><b>${s.aim}</b>Aim</div><div><b>${s.lance}</b>Lance</div><div><b>${s.blade}</b>Blade</div><div><b>${s.charm}</b>Charm</div></div>`,`<h3>Evidence ${G.clues.length}/5</h3>`+(G.clues.length?'<ul>'+G.clues.map(c=>`<li>${CLUES[c]}</li>`).join('')+'</ul>':'<span class="mut">None yet. Who weighted that club?</span>')+(F.heard==='lost'&&G.clues.length<=(F.heardN||0)?'<p class="mut">The Chancellor beat you at the hearing. Brannock will listen again if you find something new.</p>':G.clues.length>=3&&!F.heard?'<p class="mut">You have a case. Captain Brannock at the Guard Post will hear it, if you aren\'t wearing motley. Something tying the Chancellor himself to the plot would make it stick.</p>':''),`<h3>Errands</h3>`+(Object.keys(QDEF).some(k=>Q[k].known||Q[k].got)?'<ul>'+Object.keys(QDEF).filter(k=>Q[k].known||Q[k].got).map(k=>{const q=Q[k];const st=q.done?(q.sold?'sold':q.eaten?'eaten':'done ✓'):q.got?(q.known?`have it, return to ${QDEF[k].giver}`:'found, owner unknown'):'searching';return`<li>${esc(QDEF[k].name)}: <span class="mut">${esc(st)}</span></li>`;}).join('')+'</ul>':'<span class="mut">Nobody has asked you for help yet.</span>'),`<h3>Rumors</h3>`+(G.rum.length?'<ul>'+G.rum.map(i=>`<li>${esc(RUMORS[i])}</li>`).join('')+'</ul>':'<span class="mut">Talk to gossips.</span>')],[{l:'Close',pri:1}]);};
 $('#bB').onclick=()=>{if(paused||scene)return;dialog('Bag',[`${G.cr} crowns · Entry papers: ${F.papers?'yes (Aldric of Hollin)':'none'}`+(Object.keys(QDEF).filter(k=>Q[k].got&&!Q[k].done).map(k=>' · '+QDEF[k].item).join(''))+(G.pie?' · Hearty pie':'')],[...G.owned.map(i=>({l:`${G.out===i?'Wearing: ':'Wear '}${OUTFITS[i].n} (${Math.round(OUTFITS[i].v*100)}%)`,dis:G.out===i,f:()=>{G.out=i;}})),{l:'Close',pri:1}]);};
 $('#bH').onclick=()=>{if(GU.some(g=>g.st==='chase'&&dist(g.x,g.y,P.x,P.y)<90))return toast('Too late, he\'s right on you! Break line of sight first.');if(inCrowd()){G.hidden=true;toast('You blend into the crowd. Moving breaks cover.');}};
 $('#bA').onclick=()=>{if(paused||scene||!near)return;stick=null;near.a();hud();};
@@ -2283,7 +2413,7 @@ function frame(now){
  }catch(err){console.error(err);}
  requestAnimationFrame(frame);
 }
-resize();setup3D();newGame();requestAnimationFrame(frame);
+resize();setup3D();newGame(true);title();requestAnimationFrame(frame);
 }
 </script>
 </body>
