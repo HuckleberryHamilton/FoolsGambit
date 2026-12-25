@@ -99,6 +99,7 @@ body{background:radial-gradient(ellipse at 50% 42%,#241a2d 0%,#100d18 72%)}
 .card .ch button.pri{background:linear-gradient(155deg,#ffe28b,#e2a53c);border-color:#fff0bd;box-shadow:inset 0 1px 0 rgba(255,255,255,.45)}
 @media(max-width:360px){#bar{gap:6px;padding-inline:8px}#bar button{font-size:12px;border-radius:11px}#hud{padding-inline:10px}}
 </style>
+<style>/* maker logo: back to this game's tab on the landing page */a#maker{position:absolute;top:calc(14px + env(safe-area-inset-top,0px));right:calc(14px + env(safe-area-inset-right,0px));z-index:2;line-height:0;border-radius:14px;pointer-events:auto;touch-action:manipulation}a#maker img{display:block;width:84px;height:84px;max-width:none;filter:drop-shadow(0 3px 8px rgba(0,0,0,.55))}a#maker:focus-visible{outline:3px solid #fff;outline-offset:2px}</style>
 </head>
 <body>
 <div id="app">
@@ -237,7 +238,7 @@ const PSPD=65,START=[410,1165];
 const CAMB=[[36,123.5,46,128.5],[66,49.6,78,53.6],[69,7,75,13],[62,3.6,74,4.4],[37.5,1.1,42.5,4.1],[30,51.3,36,51.7],[68,85,76,88]];
 
 const S={get(k,d){try{const v=localStorage.getItem('foolsgambit_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{if(v==null)localStorage.removeItem('foolsgambit_'+k);else localStorage.setItem('foolsgambit_'+k,JSON.stringify(v))}catch(e){}}};
-const REV='rev 3';
+const REV='rev 4';
 let G,F,P,GU,thief,scene=null,paused=false,TR={},mini=null,Q={},PLAYS={},bark=null,barkCD=2;
 function newGame(quiet){
  G={day:1,t:480,cr:3,heat:0,out:0,owned:[0],renown:5,sk:{aim:0,lance:0,blade:0,charm:0},rum:[],clues:[],evT:rnd(55,80),hidden:false,listsMsg:false,bxp:0,favor:0,sneakLock:false,moveMode:'walk',kidFree:false,pie:0};
@@ -2391,7 +2392,7 @@ function gallery(back){
 }
 function title(){
  const sv=S.get('save',null),got=S.get('ends',[]),c=$('#dlgC');paused=true;c.className='card title';
- c.innerHTML=`<p class="kick">A festival in three days</p><h1>Fool's Gambit</h1><p class="tag">One bad throw. Three days to fix it.</p><div class="ch">${sv&&sv.v===2?`<button class="pri" id="tcont">Continue: day ${sv.G.day}, morning</button><button id="tnew">New game</button>`:'<button class="pri" id="tnew">New game</button>'}<button id="tgal">Endings found ${got.length}/${EORDER.length}</button></div><p class="rev">${REV}</p>`;
+ c.innerHTML=`<a id="maker" href="/#fantasy" aria-label="Made by HAM. Back to all games"><img src="/brand/ham-logo.png" alt="H.A.M. logo: a half-cyborg pig holding a game controller" width="320" height="320"></a><p class="kick">A festival in three days</p><h1>Fool's Gambit</h1><p class="tag">One bad throw. Three days to fix it.</p><div class="ch">${sv&&sv.v===2?`<button class="pri" id="tcont">Continue: day ${sv.G.day}, morning</button><button id="tnew">New game</button>`:'<button class="pri" id="tnew">New game</button>'}<button id="tgal">Endings found ${got.length}/${EORDER.length}</button></div><p class="rev">${REV}</p>`;
  $('#dlg').hidden=false;
  const tc=$('#tcont');if(tc)tc.onclick=()=>{$('#dlg').hidden=true;if(!loadGame())title();};
  $('#tnew').onclick=()=>{$('#dlg').hidden=true;newGame();};
